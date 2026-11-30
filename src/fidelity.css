@@ -4450,7 +4450,7 @@ tbody td {
 
 .teams-card { padding: 24px; border: 0; }
 .teams-toolbar, .team-members-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding-bottom: 16px; }
-.team-members-toolbar .search { flex: 0 1 280px; }
+.team-members-toolbar { padding-bottom: 24px; }
 .team-members-toolbar .search input, .drawer-search input { width: 100%; height: 40px; border-radius: 24px; border: 1px solid #c5d4e8; padding: 8px 14px 8px 37px; font-size: 14px; }
 .teams-toolbar-spacer { flex: 1; }
 /* Teams toolbar (Figma: Toolbar, node 3137:11317): search, quick filters, sort and the cards/rows switch. */
@@ -4464,6 +4464,14 @@ tbody td {
 .teams-toolbar .filter-chip:hover, .team-panel .filter-chip:hover { border-color: #9fb4cf; }
 .teams-toolbar .filter-chip.active, .team-panel .filter-chip.active { border-color: #009fbd; background: #eaf8fb; color: #0f172b; }
 .teams-toolbar .filter-chip .chip-count, .team-panel .filter-chip .chip-count { padding: 1px 7px; border-radius: 10px; font-size: 12px; line-height: 17px; }
+/* Team page Members toolbar (Figma node 3254:11638): search (320px), 48px, the quick filters, then Add Team Members on the right. */
+.team-members-toolbar.teams-toolbar .search { flex: 0 1 320px; min-width: 200px; max-width: 320px; }
+.team-members-toolbar.teams-toolbar .chip-bar { flex: 0 1 auto; margin-left: 36px; }
+/* Too narrow for one row: search and Add Team Members share the first, the quick filters take the second. */
+@media (max-width: 1300px) {
+  .team-members-toolbar.teams-toolbar .chip-bar { order: 1; flex: 1 1 100%; margin-left: 0; }
+  .team-members-toolbar.teams-toolbar .search { flex: 1 1 160px; min-width: 160px; }
+}
 .teams-sort { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 0 auto; padding-left: 10px; font-size: 14px; line-height: 20px; font-weight: 500; color: #45556c; }
 .teams-select { position: relative; display: inline-flex; }
 .teams-select select { appearance: none; width: 150px; height: 40px; padding: 0 42px 0 16px; border: 1px solid #c5d4e8; border-radius: 24px; background: #fff; font-size: 14px; line-height: 20px; font-weight: 400; color: #0f172b; cursor: pointer; }
@@ -4549,24 +4557,25 @@ tbody td {
 .team-desc .button-link { font-size: inherit; }
 .team-meta { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: #62748e; }
 .team-hero .menu-anchor { position: relative; margin-top: 6px; }
-.team-tiles { --gap: 16px; --pad: 24px; position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 16px; }
-.team-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 136px; padding: 18px var(--pad) 20px; border: 1px solid #d3dde9; border-radius: 16px; background: #f8fafc; color: #45556c; text-align: left; cursor: pointer; transition: background-color .4s, border-color .4s; }
-.team-tile:hover { background: #fff; border-color: #c5d4e8; }
-.team-tile[aria-selected="true"] { background: #fff; border-color: #fff; }
+/* Team page tabs (Figma: Team health, node 3254:12002). Separate white cards on the canvas, up to 300px each:
+   the tab name, a large count and a one-line preview. The selected card has a 2px cyan outline (an inset ring on
+   a 1px border, so nothing shifts). History has no count; its preview sits at the foot of the card.
+   The panel is its own card 8px beneath. Reusable for any tabbed page: .team-tiles + .team-tile + panel wrap. */
+.team-tiles { position: relative; display: flex; gap: 8px; margin-bottom: 8px; }
+.team-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1 1 0; min-width: 0; max-width: 300px; min-height: 124px; padding: 16px 20px; border: 1px solid #cad5e2; border-radius: 12px; background: #fff; color: #31445f; text-align: left; cursor: pointer; overflow: hidden; box-shadow: inset 0 0 0 0 #00b5d5; transition: border-color .2s, box-shadow .25s var(--ease-out-expo, ease-out); }
+.team-tile:hover { border-color: #9fb4cf; }
+.team-tile[aria-selected="true"] { border-color: #00b5d5; box-shadow: inset 0 0 0 1px #00b5d5; cursor: default; }
 .team-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.team-tile-label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: #31445f; }
-.team-tile-label .ms { font-size: 20px; color: #90a1b9; transition: color .4s; }
+.team-tile-label { display: block; width: 100%; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 500; color: #31445f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-tile[aria-selected="true"] .team-tile-label { color: #0f172b; }
-.team-tile[aria-selected="true"] .team-tile-label .ms { color: #007c9b; }
 .team-tile-label .short { display: none; }
-.team-tile-figure { display: inline-flex; align-items: baseline; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 20px; color: #45556c; }
-.team-tile-figure b { font-size: 28px; line-height: 34px; font-weight: 500; color: #0f172b; font-variant-numeric: tabular-nums; }
-.team-tile-detail { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin-top: auto; padding-top: 6px; font-size: 13px; line-height: 18px; color: #45556c; }
+.team-tile-count { font-size: 36px; line-height: 44px; font-weight: 400; letter-spacing: -0.72px; color: #31445f; font-variant-numeric: tabular-nums; }
+.team-tile[aria-selected="true"] .team-tile-count { color: #0f172b; }
+.team-tile-detail { display: block; width: 100%; min-width: 0; font-size: 14px; line-height: 20px; color: #45556c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-tile-detail.is-foot { margin-top: auto; white-space: normal; }
 .team-tile-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-tile { overflow: hidden; }
-.team-tile-bar { position: absolute; left: var(--pad); right: var(--pad); bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #00b5d5; pointer-events: none; transform: translateY(100%); }
-.team-tile[aria-selected="true"] .team-tile-bar { transform: none; }
 .team-panel-wrap { overflow: clip; overflow-clip-margin: 24px; border-radius: 16px; }
+.team-panel-wrap > .card { border-radius: 16px; }
 @keyframes team-panel-in { from { opacity: 0; transform: translateX(var(--team-dx, 24px)); } }
 .team-panel-in { animation: team-panel-in 380ms var(--ease-out-expo) both; }
 .access-person { display: flex; align-items: center; gap: 12px; }
@@ -4589,7 +4598,9 @@ tbody td {
 .team-panel-head .button { flex: none; }
 .team-empty { padding: 40px 16px; }
 .team-empty p { max-width: 52ch; margin-left: auto; margin-right: auto; }
-.team-members-table .col-voucher { width: 20%; }
+.team-members-table .col-joined { width: 22%; }
+.team-members-table .col-status { width: 22%; }
+.team-members-table .joined-cell { color: #31445f; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .team-history .activity-day h3 { margin-top: 0; }
 
 /* Add students dialog */
@@ -4636,13 +4647,14 @@ tbody td {
   .teams-sort { margin-left: 0; padding-left: 0; }
   .teams-toolbar .chip-bar { flex: 1 1 100%; }
   .team-title { font-size: 28px; line-height: 34px; }
-  .team-tiles { --gap: 8px; --pad: 12px; }
-  .team-tile { min-height: 0; padding: 12px var(--pad) 14px; }
+  .team-tiles { gap: 4px; }
+  .team-tile { min-height: 0; padding: 12px; }
+  .team-tile-label { font-size: 14px; line-height: 20px; }
   .team-tile-label .long, .team-tile-detail { display: none; }
   .team-tile-label .short { display: inline; }
-  .team-tile-label .ms { display: none; }
-  .team-tile-figure { margin-top: 2px; }
-  .team-tile-figure b { font-size: 22px; line-height: 28px; }
+  .team-tile-count { font-size: 24px; line-height: 32px; }
+  .team-members-toolbar.teams-toolbar .search { flex: 1 1 100%; max-width: none; }
+  .team-members-toolbar.teams-toolbar .chip-bar { flex: 1 1 100%; margin-left: 0; }
   .team-history .activity-line { grid-template-columns: 56px minmax(0, 1fr) 32px; gap: 12px; }
   .team-history .activity-details { margin-left: 0; }
   .team-panel, .teams-card { padding: 16px; }
@@ -5220,7 +5232,7 @@ input.type-confirm-input {
 .tcf-panel { gap: 2px; }
 .tc.is-unstaffed .tcf-panel { background: transparent; padding-bottom: 16px; }
 .tcf-top { display: flex; align-items: flex-start; gap: 8px; }
-.tcf-monogram { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #e2f3f7; color: #00627a; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .28px; }
+.tcf-monogram { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--mark-bg, #e2f3f7); color: var(--mark-ink, #00627a); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .28px; }
 .tcf-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .tcf-title .tc-head { gap: 12px; }
 .tcf-title .tc-name { color: #0f172b; }
@@ -5302,3 +5314,189 @@ dialog#modal.team-add-modal { width: min(960px, calc(100vw - 48px)); min-height:
 #modal.team-add-modal.upload-modal .modal-body { display: flex; flex-direction: column; }
 /* The Invite tab's two steps sit under the tabs: give them the same space below as above. */
 #modal.team-add-modal .modal-header:has(.steps) { padding-bottom: 18px; }
+
+/* Team colors (ticket 3): the initials mark takes the team's color on the card and the team page header,
+   and Create Team / Edit Team Details offer the palette as radio swatches showing the team's initials. */
+.team-hero-mark { width: 56px; height: 56px; margin-top: 4px; border-radius: 14px; font-size: 18px; line-height: 24px; font-weight: 600; }
+.team-color-field { margin: 0 0 20px; padding: 0; border: 0; min-width: 0; }
+.team-color-field legend { padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 500; }
+.team-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-swatch { position: relative; display: block; margin: 0; cursor: pointer; }
+.field .team-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.team-swatch-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--mark-bg); color: var(--mark-ink); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .2px; box-shadow: 0 0 0 1px rgb(15 23 43 / 6%); transition: box-shadow .15s, transform .15s; }
+.team-swatch:hover .team-swatch-mark { transform: translateY(-1px); box-shadow: 0 0 0 1px rgb(15 23 43 / 14%); }
+.team-swatch input:checked + .team-swatch-mark { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--mark-ink); }
+.team-swatch input:focus-visible + .team-swatch-mark { outline: 2px solid var(--focus); outline-offset: 5px; }
+@media (max-width: 720px) {
+  .team-hero-mark { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+}
+
+/* Sticky primary action (ticket 4). Shared by any page whose heading() passes { sticky: true }.
+   When the header scrolls under the top bar, a slim bar slides down from beneath it with the page title,
+   and the header's own buttons pin into its right side. Table headers that stick move down below the bar,
+   and focus scrolling leaves room for it. */
+.page-bar { position: fixed; top: var(--bar-top, 92px); left: var(--bar-left, 0); right: 0; z-index: 8; display: flex; align-items: center; height: 64px; padding: 0 var(--bar-pad, 24px); background: rgb(255 255 255 / 94%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid #dce6f1; box-shadow: 0 6px 10px -8px #0f172b40; transform: translateY(-100%); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .28s cubic-bezier(0.16, 1, 0.3, 1), opacity .2s, visibility 0s linear .28s; }
+.page-bar-on .page-bar { transform: none; opacity: 1; visibility: visible; transition: transform .28s cubic-bezier(0.16, 1, 0.3, 1), opacity .2s; }
+.page-bar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 200px; font-size: 18px; line-height: 24px; font-weight: 500; letter-spacing: -0.2px; color: #0f172b; }
+.page-head.is-stuck .head-actions { position: fixed; top: calc(var(--bar-top, 92px) + 12px); right: var(--bar-pad, 24px); z-index: 9; margin: 0; display: flex; align-items: center; gap: 8px; animation: page-bar-actions .28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.page-head.is-stuck .head-actions .button { height: 40px; min-height: 40px; }
+@keyframes page-bar-actions { from { transform: translateY(-64px); } }
+.page-bar-on .table-sticky-head { top: calc(var(--bar-top, 92px) + 64px); }
+.page-bar-on { scroll-padding-top: calc(var(--bar-top, 92px) + 64px + 56px); }
+@media (prefers-reduced-motion: reduce) {
+  .page-bar, .page-bar-on .page-bar { transition: none; }
+  .page-head.is-stuck .head-actions { animation: none; }
+}
+@media (max-width: 720px) {
+  .page-bar { height: 56px; }
+  .page-bar-title { font-size: 16px; padding-right: 150px; }
+  .page-head.is-stuck .head-actions { top: calc(var(--bar-top, 92px) + 8px); }
+  .page-bar-on .table-sticky-head { top: calc(var(--bar-top, 92px) + 56px); }
+}
+
+/* Date joined in the Add Team Members dialog (ticket 6): beside the primary button in the footer.
+   Reads "Date Joined  [Today ⌄]"; clicking swaps in the native date field (US format from the browser). */
+.team-join { position: relative; display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.team-join-label { font-size: 14px; line-height: 20px; color: #45556c; white-space: nowrap; }
+.team-join-button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 12px; border: 1px solid #c5d4e8; border-radius: 20px; background: #fff; color: #0f172b; font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.team-join-button:hover { border-color: #9fb4cf; background: #f8fafc; }
+.team-join-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.team-join-button .ms { font-size: 18px; color: #62748e; }
+.team-join-button[aria-expanded="true"] { border-color: var(--focus); background: #f8fafc; }
+.team-join-button[aria-expanded="true"] .ms:last-child { transform: rotate(180deg); }
+.team-join-button .ms:last-child { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.team-join-error { order: -1; margin: 0; padding: 4px 8px; border-radius: 6px; background: #fff7ed; color: #9a3412; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.team-join-error:empty { display: none; }
+.team-add-modal .modal-footer { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .team-add-modal .modal-footer { flex-direction: column; align-items: stretch; }
+  .team-add-modal .modal-footer .drawer-summary, .team-add-modal .modal-footer > .secondary { max-width: none; }
+  .team-join { margin-left: 0; justify-content: space-between; padding-bottom: 4px; }
+  .team-join-error { white-space: normal; }
+  .team-join:has(.team-join-error:not(:empty)) { flex-wrap: wrap; }
+  .team-add-modal .modal-footer .actions { justify-content: flex-end; }
+}
+
+/* Date Joined calendar: SANS UI "Date picker menu", single date (Figma 1150:6988). Fixed to the
+   viewport, opens below the button or above it when there isn't room; scales out from the button. */
+.date-pop {
+  position: fixed; z-index: 30; width: 328px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column;
+  background: #fff; border: 1px solid rgba(0, 0, 0, .08); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 20px 24px -4px rgba(10, 13, 18, .08), 0 8px 8px -4px rgba(10, 13, 18, .03), 0 3px 3px -1.5px rgba(10, 13, 18, .04);
+  opacity: 0; transform: translateY(-6px) scale(.96);
+  transition: opacity .16s ease-out, transform .22s cubic-bezier(.2, .9, .25, 1);
+}
+.date-pop.is-above { transform: translateY(6px) scale(.96); }
+.date-pop.is-open { opacity: 1; transform: none; }
+.date-pop.is-closing { transition-duration: .12s, .12s; transition-timing-function: ease-in; pointer-events: none; }
+.date-pop-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; }
+.date-pop-month { display: flex; align-items: center; justify-content: space-between; }
+.date-pop-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #314158; }
+.date-pop-nav { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: #62748e; cursor: pointer; }
+
+.date-pop-nav:hover:not(:disabled) { background: #f8fafc; color: #314158; }
+.date-pop-nav:disabled { color: #cad5e2; background: none; cursor: default; opacity: 1; }
+.date-pop-entry { display: flex; gap: 12px; margin-top: -4px; }
+.date-pop-input { flex: 1; min-width: 0; height: 40px; min-height: 40px; padding: 8px 12px; border: 1px solid #cad5e2; border-radius: 8px; background: #fff; color: #0f172b; font: inherit; font-size: 16px; line-height: 24px; box-shadow: 0 1px 1px rgba(10, 13, 18, .05); }
+.date-pop-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); }
+.date-pop-input[aria-invalid="true"] { border-color: #c2410c; }
+.date-pop-today { flex: none; height: 40px; padding: 10px 16px; border: 1px solid #cad5e2; border-radius: 9999px; background: #fff; color: #314158; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }
+.date-pop-today:hover { background: #f8fafc; }
+.date-pop-error { margin: -8px 0 0; color: #9a3412; font-size: 12px; line-height: 16px; }
+.date-pop-error:empty { display: none; }
+.date-pop-grid { display: grid; row-gap: 4px; }
+.date-pop-row { display: grid; grid-template-columns: repeat(7, minmax(40px, 1fr)); }
+.date-pop-row > [role="gridcell"] { display: contents; }
+.date-pop-weekday { display: grid; place-items: center; height: 40px; font-size: 14px; line-height: 20px; font-weight: 500; color: #314158; }
+.date-pop-weekday abbr { text-decoration: none; }
+/* A day is three layers: the range band (::before), the round fill (::after) and the number on top. */
+.date-pop-day {
+  position: relative; z-index: 0; width: 100%; height: 40px; padding: 0; border: 0; border-radius: 9999px; background: none;
+  color: #314158; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer;
+}
+.date-pop-day::before, .date-pop-day::after { content: ""; position: absolute; inset: 0; pointer-events: none; transition: background-color .12s; }
+.date-pop-day::before { z-index: -2; }
+.date-pop-day::after { z-index: -1; left: 50%; right: auto; width: 40px; margin-left: -20px; border-radius: 50%; }
+.date-pop-day.is-outside { color: #62748e; }
+.date-pop-day:hover:not(:disabled):not(.is-selected) { font-weight: 500; }
+.date-pop-day:hover:not(:disabled):not(.is-selected)::after { background: #f1f5f9; }
+.date-pop-day:focus-visible { outline: none; }
+.date-pop-day:focus-visible::after { box-shadow: 0 0 0 2px var(--focus); }
+.date-pop-day.is-today { font-weight: 500; }
+.date-pop-day.is-today::after { background: #f8fafc; }
+.date-pop-dot { position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #00a4c2; }
+.date-pop-day.is-selected { color: #000; font-weight: 600; }
+.date-pop-day.is-selected::after { background: #00b5d5; }
+.date-pop-day.is-selected:hover::after { background: #00a4c2; }
+.date-pop-day.is-selected .date-pop-dot { background: #000; }
+/* Range: a band joins the two ends; days inside it are bold. The band rounds off at the week's edges. */
+.date-pop-day.in-range { font-weight: 600; color: #1d293d; }
+.date-pop-day.in-range::before { background: #f1f5f9; }
+.date-pop-day.in-range.is-preview::before { background: #f8fafc; }
+.date-pop-day.range-start::before { left: 50%; }
+.date-pop-day.range-end::before { right: 50%; }
+.date-pop-row > [role="gridcell"]:first-child .date-pop-day.in-range:not(.range-start)::before { border-radius: 20px 0 0 20px; }
+.date-pop-row > [role="gridcell"]:last-child .date-pop-day.in-range:not(.range-end)::before { border-radius: 0 20px 20px 0; }
+.date-pop-day.in-range:not(.is-selected):hover::after { background: #e2e8f0; }
+.date-pop-day:disabled { color: #cad5e2; cursor: default; background: none; opacity: 1; }
+.date-pop-day:disabled::after { background: none; }
+.date-pop-entry.is-range { align-items: center; gap: 8px; }
+.date-pop-entry.is-range .date-pop-input { flex: 1 1 0; width: 0; }
+.date-pop-dash { flex: none; color: #62748e; }
+.date-pop-presets { display: flex; justify-content: space-between; gap: 12px; margin-top: -4px; padding: 4px 8px 0; }
+.date-pop-preset { padding: 0; border: 0; background: none; color: #007595; font: inherit; font-size: 14px; line-height: 20px; white-space: nowrap; cursor: pointer; border-radius: 4px; }
+.date-pop-preset:hover { color: #005f78; text-decoration: underline; text-underline-offset: 3px; }
+.date-pop-preset[aria-pressed="true"] { font-weight: 600; color: #005f78; }
+.date-pop-preset:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.date-pop-footer { flex: none; display: flex; gap: 12px; padding: 16px 24px; border-top: 1px solid #e2e8f0; }
+.date-pop-footer .button { flex: 1; min-width: 0; border-radius: 9999px; }
+@media (prefers-reduced-motion: reduce) {
+  .date-pop, .date-pop.is-above { transform: none; transition: opacity .1s linear; }
+}
+@media (max-width: 420px) {
+  .date-pop { width: calc(100vw - 24px); }
+  .date-pop-content { padding: 16px; }
+  .date-pop-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .date-pop-footer { padding: 12px 16px; }
+}
+
+/* History: recorded time and effective date (ticket 7). The effective date sits under the entry for team
+   joins and moves, and for anything backdated, which also gets a Backdated tag so it stands out. */
+.activity-effective { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: #61758e; font-size: 13px; line-height: 18px; }
+.activity-effective.is-backdated { color: #314158; }
+.activity-backdated { padding: 1px 8px; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 500; line-height: 16px; }
+.activity-batch-list .activity-effective { font-size: 12px; }
+.activity-details .activity-stamps { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #e2e9f1; }
+.activity-details .activity-stamps time { font-variant-numeric: tabular-nums; }
+
+/* Team History filters (ticket 8): Search, Person, Action, From and To in one row that wraps. The
+   dates open the shared calendar (.date-pop). */
+.team-history-filters { grid-template-columns: minmax(220px, 2fr) minmax(170px, 1fr) minmax(220px, 1.2fr); margin-bottom: 4px; }
+.team-history-filters .search { position: relative; margin: 0; }
+.team-history-filters .search > .teams-icon { position: absolute; top: 10px; left: 13px; color: #90a1b9; pointer-events: none; }
+.team-history-filters .search input { width: 100%; height: 40px; padding: 7px 12px 7px 41px; border: 1px solid #cad5e2; border-radius: 9999px; background: #fff; font-size: 14px; color: #0f172b; }
+.team-history-filters .search input::placeholder { color: #62748e; }
+.team-history-filters .search input::-webkit-search-cancel-button { cursor: pointer; }
+.history-date-label { display: block; margin-bottom: 6px; color: #31445f; font-size: 13px; font-weight: 500; }
+.history-date { position: relative; display: flex; }
+.history-date-button { overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 14px; border: 1px solid #c5d4e8; border-radius: 24px; background: #fff; color: #62748e; font: inherit; font-size: 14px; line-height: 20px; text-align: left; white-space: nowrap; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.history-date-button .ms { font-size: 18px; color: #62748e; }
+.history-date-button:hover { border-color: #9fb4cf; background: #f8fafc; }
+.history-date-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.history-date-button[aria-expanded="true"] { border-color: var(--focus); }
+.history-date.has-value .history-date-button { padding-right: 40px; color: #0f172b; }
+.history-date-clear { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: #62748e; cursor: pointer; }
+.history-date-clear .ms { font-size: 18px; }
+.history-date-clear:hover { background: #f1f5f9; color: #0f172b; }
+.history-date-clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.history-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin: 10px 0 2px; }
+.history-summary .activity-summary { margin: 0; }
+.history-empty { padding: 40px 16px 32px; text-align: center; }
+@media (max-width: 1100px) {
+  .team-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .team-history-filters .history-search-field { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .team-history-filters { grid-template-columns: 1fr; gap: 12px; }
+}

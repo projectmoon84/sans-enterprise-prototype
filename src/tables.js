@@ -71,7 +71,7 @@ function markStuckHeads() {
     .forEach((h) =>
       h.classList.toggle(
         "is-stuck",
-        h.getBoundingClientRect().top <= TOPBAR + 0.5,
+        h.getBoundingClientRect().top <= (parseFloat(getComputedStyle(h).top) || TOPBAR) + 0.5,
       ),
     );
 }

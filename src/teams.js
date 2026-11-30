@@ -114,7 +114,7 @@ function teamsHealth(all) {
       : healthTile("noTeam", "ok", "Every student is in a team", "Nothing to assign", "no-team")
   }${
     empty
-      ? healthTile("empty", "neutral", `${pluralize(empty, "empty team")}`, "Add students, or delete teams you no longer need", "empty")
+      ? healthTile("empty", "neutral", `${pluralize(empty, "empty team")}`, "Add team members, or remove teams you no longer need", "empty")
       : healthTile("empty", "ok", "No Empty Teams", "Every team has members", "empty")
   }${
     hidden
@@ -181,14 +181,14 @@ function switchTeamsLayout(layout) {
 }
 function teamsBulkBar() {
   const n = state.teamSel.length;
-  return `<div class="bulk-bar" role="region" aria-label="Bulk Actions" data-spec="teams.bulk-bar" data-spec-label="Teams bulk bar"><span class="bulk-count" role="status">${pluralize(n, "team")} selected</span><div class="bulk-actions"><button type="button" class="button small" data-action="teams-bulk-delete">Delete…</button></div><button type="button" class="bulk-clear" data-action="teams-bulk-clear" aria-label="Clear Selection">Clear${icon("close")}</button></div>`;
+  return `<div class="bulk-bar" role="region" aria-label="Bulk Actions" data-spec="teams.bulk-bar" data-spec-label="Teams bulk bar"><span class="bulk-count" role="status">${pluralize(n, "team")} selected</span><div class="bulk-actions"><button type="button" class="button small" data-action="teams-bulk-delete">Remove…</button></div><button type="button" class="bulk-clear" data-action="teams-bulk-clear" aria-label="Clear Selection">Clear${icon("close")}</button></div>`;
 }
 function teamMenu(t, where) {
   const open = state.teamMenu === `${where}:${t.id}`;
   const canManage = actorCanBulk();
   return `<div class="menu-anchor team-menu-anchor"><button type="button" class="icon-btn kebab" data-action="team-menu" data-team="${esc(t.id)}" data-where="${where}" aria-label="Actions for ${esc(t.name)}" aria-haspopup="menu" aria-expanded="${open}">${menuIcon()}</button>${
     open
-      ? `<div class="dropdown-menu team-dropdown" role="menu"><button type="button" role="menuitem" data-action="team-open" data-team="${esc(t.id)}">Open Team</button>${canManage ? `<button type="button" role="menuitem" data-action="team-edit" data-team="${esc(t.id)}">Edit Details</button><button type="button" role="menuitem" class="danger" data-action="team-delete" data-team="${esc(t.id)}">Delete Team…</button>` : ""}</div>`
+      ? `<div class="dropdown-menu team-dropdown" role="menu"><button type="button" role="menuitem" data-action="team-open" data-team="${esc(t.id)}">Open Team</button>${canManage ? `<button type="button" role="menuitem" data-action="team-edit" data-team="${esc(t.id)}">Edit Details</button><button type="button" role="menuitem" class="danger" data-action="team-delete" data-team="${esc(t.id)}">Remove Team…</button>` : ""}</div>`
       : ""
   }</div>`;
 }
@@ -202,7 +202,7 @@ function accessNames(people) {
 }
 // Team card (Figma: Team card, node 3222:24483): a monogram tile beside the name, the member count in
 // cyan, and a tray saying who can see reports. A team with no members drops its white panel and offers
-// Add Students in its place; a team nobody can see offers Give Portal Users Access in the tray.
+// Add Team Members in its place; a team nobody can see offers Give Portal Users Access in the tray.
 function teamCardParts(t) {
   const canManage = actorCanBulk();
   const selected = state.teamSel.includes(t.id);
@@ -224,14 +224,22 @@ function teamMonogram(name) {
   const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "?").slice(0, 2);
   return letters.toUpperCase();
 }
+// A team's color (see TEAM_COLORS in store.js) as CSS variables, for its initials mark.
+function teamColor(t) {
+  return TEAM_COLORS.find((color) => color.key === t?.color) || TEAM_COLORS[0];
+}
+function teamMarkStyle(colorOrTeam) {
+  const c = colorOrTeam && colorOrTeam.bg ? colorOrTeam : teamColor(colorOrTeam);
+  return `--mark-bg:${c.bg};--mark-ink:${c.ink}`;
+}
 function teamCard(t) {
   const { canManage, head, desc, open } = teamCardParts(t);
   const link = (action, label) =>
-    canManage ? `<button type="button" class="tc-tray-action" data-action="${action}" data-team="${esc(t.id)}">${label}</button>` : `<span class="tcf-quiet">${label === "Add Students" ? "No Members Yet" : "Nobody Can See Reports"}</span>`;
-  const top = `<div class="tcf-top"><span class="tcf-monogram" aria-hidden="true">${esc(teamMonogram(t.name))}</span><div class="tcf-title">${head}${desc}</div></div>`;
+    canManage ? `<button type="button" class="tc-tray-action" data-action="${action}" data-team="${esc(t.id)}">${label}</button>` : `<span class="tcf-quiet">${label === "Add Team Members" ? "No Members Yet" : "Nobody Can See Reports"}</span>`;
+  const top = `<div class="tcf-top"><span class="tcf-monogram" style="${teamMarkStyle(t)}" aria-hidden="true">${esc(teamMonogram(t.name))}</span><div class="tcf-title">${head}${desc}</div></div>`;
   const members = t.members.length
-    ? `<p class="tcf-members">${TC_ICONS.group}<span class="tcf-count"><b>${t.members.length}</b> ${t.members.length === 1 ? "member" : "members"}</span></p>`
-    : `<p class="tcf-members is-none">${TC_ICONS.group}${link("team-add-students", "Add Students")}</p>`;
+    ? `<p class="tcf-members">${TC_ICONS.group}<span class="tcf-count"><b>${t.members.length}</b> ${t.members.length === 1 ? "team member" : "team members"}</span></p>`
+    : `<p class="tcf-members is-none">${TC_ICONS.group}${link("team-add-students", "Add Team Members")}</p>`;
   let tray;
   if (!t.access.length) tray = `<div class="tc-tray tcf-tray is-action">${TC_ICONS.visibility}${link("team-give-access-from-list", "Give Portal Users Access")}</div>`;
   else {
@@ -264,7 +272,7 @@ function teamsListView() {
     state.teamsLayout === "rows"
       ? `<div class="table-wrap" data-spec="teams.rows" data-spec-label="Teams table"><table class="teams-table"><thead><tr>${canManage ? `<th class="selection-col"><input type="checkbox" class="row-check team-check" data-team-select="all" aria-label="Select all visible teams" ${shown.length && shown.every((t) => state.teamSel.includes(t.id)) ? "checked" : ""}></th>` : ""}<th>Team</th><th class="num">Members</th><th class="num">Admin Groups</th><th>Portal Users With Access</th><th>Last Change</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${shown.map(teamRow).join("")}</tbody></table></div>${empty}`
       : `${empty}<div class="team-grid">${shown.map(teamCard).join("")}${canManage && state.teamsChip === "all" && !q ? `<button type="button" class="team-card team-card-new" data-action="create-team" data-spec="teams.create-card" data-spec-label="Create team card">${icon("plus")}<span>Create Team</span></button>` : ""}</div>`;
-  return `${heading("Teams", "Group students for reporting. Teams don't give anyone access to training or funding.", canManage ? btn(icon("plus") + "Create Team", "create-team", "primary") : "")}${teamsHealth(all)}<section class="card teams-card" aria-label="Teams">${state.teamSel.length ? teamsBulkBar() : teamsToolbar(all)}${body}</section>`;
+  return `${heading("Teams", "Group students for reporting. Teams don't give anyone access to training or funding.", canManage ? btn(icon("plus") + "Create Team", "create-team", "primary") : "", undefined, { sticky: true })}${teamsHealth(all)}<section class="card teams-card" aria-label="Teams">${state.teamSel.length ? teamsBulkBar() : teamsToolbar(all)}${body}</section>`;
 }
 
 // ---------- Team page ----------
@@ -272,7 +280,6 @@ var TEAM_MEMBER_CHIPS = [
   ["all", "All", () => true],
   ["pending", "Pending invite", (u) => u.status === "Pending invite"],
   ["needsVoucher", "Needs voucher", (u) => u.status === "Needs voucher"],
-  ["noGroup", "No Admin Group", (u) => !u.groups.length],
 ];
 function memberMatches(u) {
   const chip = TEAM_MEMBER_CHIPS.find(([key]) => key === state.teamChip) || TEAM_MEMBER_CHIPS[0];
@@ -284,7 +291,7 @@ function teamContext() {
   const rows = team ? teamMembers(team) : [];
   return {
     key: "team",
-    noun: ["student", "students"],
+    noun: ["team member", "team members"],
     rows,
     visible: rows.filter(memberMatches),
     run: storeRun,
@@ -305,35 +312,42 @@ function memberMenu(u) {
       : ""
   }</div>`;
 }
+// The day a member joined the team (their effective date), e.g. "Oct 15, 2026". Shown in full, not
+// "Today", because it's a record people check. A member with no date shows a dash with a spoken label.
+function teamJoinedLabel(iso) {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return `<span class="unassigned" aria-label="Not recorded">—</span>`;
+  return `<time datetime="${esc(iso.slice(0, 10))}">${esc(date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}</time>`;
+}
 function membersPanel(team) {
   const canManage = actorCanBulk();
   const ctx = teamContext();
   const rows = ctx.visible;
   const counts = Object.fromEntries(TEAM_MEMBER_CHIPS.map(([key, , test]) => [key, ctx.rows.filter(test).length]));
-  const toolbarHtml = state.selected.length
-    ? bulkBarHtml(ctx)
-    : `<div class="team-members-toolbar teams-toolbar"><div class="search">${TEAMS_ICONS.search}<input id="team-member-search" placeholder="Search members" aria-label="Search members" value="${esc(state.teamSearch)}" autocomplete="off"></div><span class="teams-toolbar-spacer"></span>${canManage ? btn(icon("plus") + "Add Students", "team-add-students", "primary", `data-team="${esc(team.id)}" id="team-add-button"`) : ""}</div>`;
-  if (!ctx.rows.length)
-    return `<section class="card team-panel" aria-label="Members" data-spec="team.empty" data-spec-label="Empty Team"><div class="empty team-empty">${icon("users")}<h2>No Members Yet</h2><p>Add students to start reporting on ${esc(team.name)}. You can pick people who are already students, paste a list of emails, or upload a CSV.</p>${canManage ? btn("Add Students", "team-add-students", "primary", `data-team="${esc(team.id)}" id="team-add-button"`) : ""}</div></section>`;
   const chips = `<div class="chip-bar" role="group" aria-label="Quick filters">${TEAM_MEMBER_CHIPS.map(
     ([key, label]) => `<button type="button" class="filter-chip${state.teamChip === key ? " active" : ""}" data-action="team-chip" data-chip="${key}" aria-pressed="${state.teamChip === key}">${esc(label)}<span class="chip-count">${counts[key]}</span></button>`,
   ).join("")}</div>`;
+  const toolbarHtml = state.selected.length
+    ? bulkBarHtml(ctx)
+    : `<div class="team-members-toolbar teams-toolbar" data-spec="team.members-toolbar" data-spec-label="Search, filters and Add Team Members"><div class="search">${TEAMS_ICONS.search}<input id="team-member-search" placeholder="Search members" aria-label="Search members" value="${esc(state.teamSearch)}" autocomplete="off"></div>${chips}<span class="teams-toolbar-spacer"></span>${canManage ? btn(icon("plus") + "Add Team Members", "team-add-students", "primary", `data-team="${esc(team.id)}" id="team-add-button"`) : ""}</div>`;
+  if (!ctx.rows.length)
+    return `<section class="card team-panel" aria-label="Members" data-spec="team.empty" data-spec-label="Empty Team"><div class="empty team-empty">${icon("users")}<h2>No Members Yet</h2><p>Add team members to start reporting on ${esc(team.name)}. You can pick people who are already students, paste a list of emails, or upload a CSV.</p>${canManage ? btn("Add Team Members", "team-add-students", "primary", `data-team="${esc(team.id)}" id="team-add-button"`) : ""}</div></section>`;
   const allChecked = rows.length > 0 && rows.every((u) => state.selected.includes(u.id));
-  return `<section class="card people-card team-panel" aria-label="Members" data-spec="team.members" data-spec-label="Members table">${toolbarHtml}${chips}<div class="table-wrap"><table class="people-table team-members-table"><colgroup><col class="col-check"><col class="col-person"><col class="col-group"><col class="col-voucher"><col class="col-status"><col class="col-menu"></colgroup><thead><tr><th class="selection-col">${canManage ? checkRow("all", allChecked, "Select all visible members") : ""}</th><th>Name</th><th>Admin Group</th><th>Voucher</th><th>Status</th><th></th></tr></thead><tbody>${
+  return `<section class="card people-card team-panel" aria-label="Members" data-spec="team.members" data-spec-label="Members table">${toolbarHtml}<div class="table-wrap"><table class="people-table team-members-table"><colgroup><col class="col-check"><col class="col-person"><col class="col-joined"><col class="col-status"><col class="col-menu"></colgroup><thead><tr><th class="selection-col">${canManage ? checkRow("all", allChecked, "Select all visible members") : ""}</th><th>Name</th><th>Date Joined</th><th>Status</th><th></th></tr></thead><tbody>${
     rows.length
       ? rows
           .map(
             (u) =>
-              `<tr${rowHighlight(u)}><td class="selection-col">${canManage ? checkRow(u.id, state.selected.includes(u.id), "Select " + (u.name || u.email)) : `<input type="hidden" data-select="${esc(u.id)}">`}</td><td><div class="person-name">${esc(u.name || u.email)}</div>${personMeta(u, u.email)}</td><td class="scope">${u.groups.length ? esc(u.groups[0]) : canManage && u.vouchers.length ? `<button type="button" class="inline-assignment" data-action="cell-pick" data-kind="adminGroup" data-row="${esc(u.id)}">${icon("plus")}Set Admin Group</button>` : `<span class="unassigned">None</span>`}</td><td class="scope">${u.vouchers.length ? esc(u.vouchers[0]) : voucherFlag(u) || `<span class="unassigned">None</span>`}</td><td class="status-cell">${labelStatus(u.status)}</td><td class="menu-cell">${memberMenu(u)}</td></tr>`,
+              `<tr${rowHighlight(u)}><td class="selection-col">${canManage ? checkRow(u.id, state.selected.includes(u.id), "Select " + (u.name || u.email)) : `<input type="hidden" data-select="${esc(u.id)}">`}</td><td><div class="person-name">${esc(u.name || u.email)}</div>${personMeta(u, u.email)}</td><td class="joined-cell">${teamJoinedLabel(u.teamJoinedAt)}</td><td class="status-cell">${labelStatus(u.status)}</td><td class="menu-cell">${memberMenu(u)}</td></tr>`,
           )
           .join("")
-      : `<tr><td colspan="6"><div class="empty">${icon("search")}<h2>No Members Match</h2><p>Try another name or clear the filter.</p>${btn("Clear Filters", "team-clear-filters")}</div></td></tr>`
+      : `<tr><td colspan="5"><div class="empty">${icon("search")}<h2>No Members Match</h2><p>Try another name or clear the filter.</p>${btn("Clear Filters", "team-clear-filters")}</div></td></tr>`
   }</tbody></table></div></section>`;
 }
 function accessPanel(team) {
   const canManage = actorCanBulk();
   const people = teamAccess(team);
-  const intro = `<div class="team-panel-head"><p>Portal users with access can see this team's students and reports. They aren't members, and access doesn't change their role.</p>${canManage ? btn(icon("plus") + "Give Access", "team-give-access", "primary", 'id="team-give-access"') : ""}</div>`;
+  const intro = `<div class="team-panel-head"><p>Portal users with access can see this team's members and reports. They aren't members, and access doesn't change their role.</p>${canManage ? btn(icon("plus") + "Give Access", "team-give-access", "primary", 'id="team-give-access"') : ""}</div>`;
   if (!people.length)
     return `<section class="card team-panel" aria-label="Portal Users With Access" data-spec="team.access" data-spec-label="Portal Users With Access">${intro}<div class="empty team-empty">${icon("groups")}<h2>Nobody Can See This Team Yet</h2><p>Until someone has access, ${esc(team.name)}'s progress doesn't appear in anyone's reports.</p></div></section>`;
   return `<section class="card team-panel" aria-label="Portal Users With Access" data-spec="team.access" data-spec-label="Portal Users With Access">${intro}<div class="table-wrap"><table class="teams-table access-table"><thead><tr><th>Name</th><th>Role</th><th>Other Teams They Can See</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${people
@@ -343,45 +357,161 @@ function accessPanel(team) {
     })
     .join("")}</tbody></table></div></section>`;
 }
-function historyPanel(team) {
+// ---------- History filters (ticket 8) ----------
+// Search, Action and a date range, combined. Search covers the entry's wording, so it finds people by
+// name (the member it happened to or whoever made the change) as well as teams. Dates are the day it was
+// recorded, the same day the list is grouped by; a backdated entry still shows its effective date.
+const TEAM_HISTORY_ACTIONS = [
+  ["joined", "Joined"],
+  ["left", "Left"],
+  ["moved-in", "Moved In"],
+  ["moved-out", "Moved Out"],
+  ["access-given", "Access Given"],
+  ["access-removed", "Access Removed"],
+  ["details", "Team Created or Edited"],
+];
+const TEAM_HISTORY_YEARS_BACK = 5;
+const TEAM_HISTORY_BLANK = { q: "", action: "", from: "", to: "" };
+function teamHistoryFilter() {
+  state.teamHistoryFilter ??= { ...TEAM_HISTORY_BLANK };
+  return state.teamHistoryFilter;
+}
+function teamHistoryAction(event, team) {
+  const change = event.subjectId && event.changes?.find((item) => item.field === "team");
+  if (change) {
+    if (change.to === team.name) return change.from ? "moved-in" : "joined";
+    if (change.from === team.name) return change.to ? "moved-out" : "left";
+  }
+  if (event.action === "portal.team_access_added") return "access-given";
+  if (event.action === "portal.team_access_removed") return "access-removed";
+  if (event.action?.startsWith("team.")) return "details";
+  return "other";
+}
+function localDayKey(iso) {
+  return dayKey(new Date(iso));
+}
+function teamHistoryMatches(events, team, f) {
+  const q = f.q.trim().toLowerCase();
+  return events.filter((event) => {
+    if (f.action && teamHistoryAction(event, team) !== f.action) return false;
+    const day = localDayKey(event.at);
+    if (f.from && day < f.from) return false;
+    if (f.to && day > f.to) return false;
+    if (q && !`${plainText(describeEvent(event))} ${event.subjectName || ""} ${event.actorName || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function teamHistoryActive(f) {
+  return Boolean(f.q.trim() || f.action || f.from || f.to);
+}
+// "Oct 1 – Nov 23, 2026", "Nov 23, 2026" for one day, or "Any Date".
+function historyRangeLabel(f) {
+  if (!f.from) return "Any Date";
+  if (f.from === f.to) return joinLong(f.from);
+  const a = keyDate(f.from);
+  const b = keyDate(f.to);
+  const sameYear = a.getFullYear() === b.getFullYear();
+  return `${a.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })} – ${joinLong(f.to)}`;
+}
+function historyDateField(f) {
+  return `<div class="field history-date-field"><span class="history-date-label" id="team-history-range-label">Date Range</span><div class="history-date${f.from ? " has-value" : ""}"><button type="button" class="history-date-button" id="team-history-range" data-action="team-history-date" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="team-history-range-label team-history-range-value">${icon("schedule")}<span id="team-history-range-value">${esc(historyRangeLabel(f))}</span></button>${f.from ? `<button type="button" class="history-date-clear" data-action="team-history-date-clear" aria-label="Clear Date Range">${icon("close")}</button>` : ""}</div></div>`;
+}
+function historyFiltersHtml(team, events, f) {
+  const counts = new Map();
+  for (const event of events) counts.set(teamHistoryAction(event, team), (counts.get(teamHistoryAction(event, team)) || 0) + 1);
+  const option = (value, text, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(text)}</option>`;
+  // Only the kinds of change this team's History holds, with how many of each.
+  const actionOptions = TEAM_HISTORY_ACTIONS.filter(([key]) => counts.get(key) || key === f.action)
+    .map(([key, label]) => option(key, `${label} (${counts.get(key) || 0})`, f.action))
+    .join("");
+  return `<form class="activity-filters team-history-filters" role="search" aria-label="Filter History" onsubmit="return false" data-spec="team.history-filters" data-spec-label="History filters"><div class="field history-search-field"><label for="team-history-search">Search</label><div class="search">${TEAMS_ICONS.search}<input id="team-history-search" type="search" placeholder="Search by name, team or action" value="${esc(f.q)}" autocomplete="off" aria-describedby="team-history-search-hint"></div><span class="sr-only" id="team-history-search-hint">Finds the member a change was about, or the person who made it, by name.</span></div><div class="field"><label for="team-history-action">Action</label><select id="team-history-action" data-history-filter="action">${option("", "All Actions", f.action)}${actionOptions}</select></div>${historyDateField(f)}</form>`;
+}
+function historyResultsHtml(team, events, f) {
   const all = store.snapshot().events;
-  const events = teamEvents(team);
-  const visible = events.slice(0, state.teamHistoryShown);
-  if (!events.length)
-    return `<section class="card team-panel" aria-label="History"><div class="empty team-empty">${icon("schedule")}<h2>No History Yet</h2><p>Changes to this team and its members will appear here.</p></div></section>`;
-  return `<section class="card team-panel team-history" aria-label="History" data-spec="team.history" data-spec-label="Team History">${groupEventsByDay(visible)
+  const matching = teamHistoryMatches(events, team, f);
+  const visible = matching.slice(0, state.teamHistoryShown);
+  const active = teamHistoryActive(f);
+  const noun = (n) => (n === 1 ? "entry" : "entries");
+  const status = active ? `Showing ${matching.length} of ${events.length} ${noun(events.length)}` : `${events.length} ${noun(events.length)}`;
+  const head = `<div class="history-summary"><p class="activity-summary" role="status">${esc(status)}</p>${active ? btn("Clear Filters", "team-history-clear", "text small") : ""}</div>`;
+  if (!matching.length)
+    return `${head}<div class="profile-empty activity-empty history-empty">${icon("schedule")}<h3>No Entries Match</h3><p>Nothing in this team's History matches all of these filters. Try a wider date range or fewer filters.</p>${btn("Clear Filters", "team-history-clear")}</div>`;
+  return `${head}${groupEventsByDay(visible)
     .map(
       (group) =>
         `<section class="activity-day"><h3>${esc(group.label)}</h3><ul aria-label="Activity on ${esc(group.label)}">${group.events.map((event) => activityEntryHtml(event, all, state.teamHistoryOpen.includes(event.id), "team-history-toggle")).join("")}</ul></section>`,
     )
-    .join("")}${events.length > visible.length ? `<div class="activity-more">${btn(`Show More (${events.length - visible.length})`, "team-history-more", "small")}</div>` : ""}</section>`;
+    .join("")}${matching.length > visible.length ? `<div class="activity-more">${btn(`Show More (${matching.length - visible.length})`, "team-history-more", "small")}</div>` : ""}`;
+}
+function historyPanel(team) {
+  const events = teamEvents(team);
+  if (!events.length)
+    return `<section class="card team-panel" aria-label="History"><div class="empty team-empty">${icon("schedule")}<h2>No History Yet</h2><p>Changes to this team and its members will appear here.</p></div></section>`;
+  const f = teamHistoryFilter();
+  return `<section class="card team-panel team-history" aria-label="History" data-spec="team.history" data-spec-label="Team History">${historyFiltersHtml(team, events, f)}<div id="team-history-results">${historyResultsHtml(team, events, f)}</div></section>`;
+}
+// Filtering repaints only the results, so the search box keeps its focus and caret.
+function paintTeamHistory() {
+  const team = teamById(state.teamId);
+  const box = document.getElementById("team-history-results");
+  if (!team || !box) return render();
+  box.innerHTML = historyResultsHtml(team, teamEvents(team), teamHistoryFilter());
+}
+function refreshTeamHistory(focusSelector) {
+  render();
+  if (focusSelector) document.querySelector(focusSelector)?.focus();
+}
+function openHistoryDate() {
+  const f = teamHistoryFilter();
+  const max = dayKey(new Date());
+  const min = `${new Date().getFullYear() - TEAM_HISTORY_YEARS_BACK}-01-01`;
+  openDatePicker({
+    trigger: document.getElementById("team-history-range"),
+    label: "Date Range",
+    range: true,
+    value: { start: f.from, end: f.to },
+    min,
+    max,
+    align: "left",
+    dataSpec: "team.history-date-picker",
+    validate: (key) => (!keyDate(key) ? "Enter a valid date." : key > max ? "The date can't be in the future." : key < min ? `Choose a date after ${joinLong(min)}.` : ""),
+    apply({ start, end }) {
+      f.from = start;
+      f.to = end;
+      state.teamHistoryShown = 20;
+      refreshTeamHistory("#team-history-range");
+    },
+  });
 }
 // ---------- Team page ----------
-// A header, three summary tiles that are also the tabs, and the selected tab's panel beneath.
+// A header, three tabs (each with a count and a preview) joined to the selected tab's panel beneath.
 var TEAM_TABS = ["members", "access", "history"];
 function teamTile(key, team, s, events) {
   const selected = state.teamTab === key;
-  const open = (label, short, glyph) => `<span class="team-tile-label">${icon(glyph)}<span class="long">${label}</span><span class="short" aria-hidden="true">${short}</span></span>`;
+  // Figma (node 3254:12002): a white card per tab with its name, a large count and a one-line preview.
+  // The selected one gets a cyan outline. History has no count: its preview sits at the foot of the card.
+  const label = (long, short) => `<span class="team-tile-label"><span class="long">${long}</span><span class="short" aria-hidden="true">${short}</span></span>`;
+  const count = (n, one, many) => `<span class="team-tile-count">${n}<span class="sr-only"> ${n === 1 ? one : many}</span></span>`;
   let body;
   if (key === "members") {
     const active = s.members.filter((u) => u.status === "Active").length;
     const parts = [
       [active, "Active"],
-      [s.pending, "Pending Invite"],
+      [s.pending, "Pending"],
       [s.needsVoucher, "Needs Voucher"],
     ].filter(([n]) => n);
-    body = `${open("Members", "Members", "users")}<span class="team-tile-figure"><b>${s.members.length}</b>${s.members.length === 1 ? "student" : "students"}</span><span class="team-tile-detail">${parts.length ? parts.map(([n, label]) => `${n} ${label}`).join(" · ") : "No Members Yet"}</span>`;
+    body = `${label("Members", "Members")}${count(s.members.length, "team member", "team members")}<span class="team-tile-detail">${parts.length ? parts.map(([n, text]) => `${n} ${text}`).join(", ") : "No Members Yet"}</span>`;
   } else if (key === "access") {
-    body = `${open("Portal Users With Access", "Access", "groups")}<span class="team-tile-figure"><b>${s.access.length}</b>${s.access.length === 1 ? "person" : "people"}</span><span class="team-tile-detail">${
+    body = `${label("Portal Users With Access", "Access")}${count(s.access.length, "person", "people")}<span class="team-tile-detail">${
       s.access.length ? `<span class="team-tile-names">${esc(accessNames(s.access))}</span>` : `<span class="team-flag">Not Visible to Anyone</span>`
     }</span>`;
   } else {
     const latest = events[0];
-    body = `${open("History", "History", "schedule")}<span class="team-tile-figure"><b>${events.length}</b>${events.length === 1 ? "change" : "changes"}</span><span class="team-tile-detail">${
-      latest ? `Last change ${esc(teamDayLabel(latest.at))}${latest.actorName ? ` by ${esc(latest.actorName)}` : ""}` : `Created ${esc(teamDayLabel(team.createdAt))}`
+    body = `${label("History", "History")}<span class="sr-only">${pluralize(events.length, "change")}</span><span class="team-tile-detail is-foot">${
+      latest ? `Last change:<br>${esc(teamDayLabel(latest.at))}${latest.actorName ? ` by ${esc(latest.actorName)}` : ""}` : `Created ${esc(teamDayLabel(team.createdAt))}`
     }</span>`;
   }
-  return `<button type="button" role="tab" class="team-tile" id="team-tab-${key}" aria-selected="${selected}" aria-controls="team-panel" tabindex="${selected ? 0 : -1}" data-action="team-tab" data-tab="${key}">${body}<span class="team-tile-bar" aria-hidden="true"></span></button>`;
+  return `<button type="button" role="tab" class="team-tile" id="team-tab-${key}" aria-selected="${selected}" aria-controls="team-panel" tabindex="${selected ? 0 : -1}" data-action="team-tab" data-tab="${key}">${body}</button>`;
 }
 function teamPageView() {
   teamsState();
@@ -397,10 +527,10 @@ function teamPageView() {
   const description = team.description
     ? `<p class="team-desc">${esc(team.description)}</p>`
     : `<p class="team-desc is-missing">${canManage ? `<button type="button" class="button-link" data-action="team-edit" data-team="${esc(team.id)}">Add a Description</button> so people can tell similar teams apart.` : "No Description"}</p>`;
-  return `<button class="back" data-action="teams-back">${icon("back")}Teams</button><header class="team-hero" data-spec="team.header" data-spec-label="Team header"><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
+  return `<button class="back" data-action="teams-back">${icon("back")}Teams</button><header class="team-hero" data-spec="team.header" data-spec-label="Team header"><span class="tcf-monogram team-hero-mark" style="${teamMarkStyle(team)}" aria-hidden="true">${esc(teamMonogram(team.name))}</span><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
 }
 
-// Switching tabs: the cyan bar drops out of the old tile and rises into the new one, the panel eases to its new height, and the new
+// Switching tabs: the cyan outline moves to the new card (a CSS transition), the panel eases to its new height, and the new
 // panel slides in from the side you moved towards, its rows following one after another.
 function switchTeamTab(tab) {
   const fromIndex = TEAM_TABS.indexOf(state.teamTab);
@@ -413,13 +543,6 @@ function switchTeamTab(tab) {
   render();
   document.getElementById(`team-tab-${tab}`)?.focus({ preventScroll: true });
   if (fromIndex === toIndex || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  // Each tile keeps its own bar, clipped inside it: the old one drops out of sight, then the new one rises.
-  const oldBar = document.querySelector(`#team-tab-${TEAM_TABS[fromIndex]} .team-tile-bar`);
-  const newBar = document.querySelector(`#team-tab-${tab} .team-tile-bar`);
-  if (oldBar && newBar && newBar.animate) {
-    oldBar.animate([{ transform: "translateY(0)" }, { transform: "translateY(100%)" }], { duration: 200, easing: "cubic-bezier(0.55, 0, 1, 0.45)" });
-    newBar.animate([{ transform: "translateY(100%)" }, { transform: "translateY(0)" }], { duration: 360, delay: 140, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" });
-  }
   const next = document.getElementById("team-panel");
   if (!next) return;
   const after = next.getBoundingClientRect().height;
@@ -533,7 +656,7 @@ function openMovePicker(rows, anchor, returnSelector) {
   const team = currentTeam();
   const others = db.teams.filter((name) => name !== team.name);
   openPopover(anchor, {
-    title: rows.length === 1 ? `Move ${rows[0].name || rows[0].email} to` : `Move ${pluralize(rows.length, "student")} to`,
+    title: rows.length === 1 ? `Move ${rows[0].name || rows[0].email} to` : `Move ${pluralize(rows.length, "team member")} to`,
     items: others.map((name) => ({ value: name, label: name })),
     placeholder: "Search teams",
     returnSelector,
@@ -557,13 +680,13 @@ function moveMembers(rows, name) {
   const target = teamRecords().find((t) => t.name === name);
   const result = storeRun("team", rows.map((r) => r.id), { team: name });
   if (!result) return;
-  finishMemberChange(result, `Moved ${pluralize(result.applied.length, "student")} to ${name}`, target ? [{ label: "View Team", run: () => openTeam(target.id) }] : []);
+  finishMemberChange(result, `Moved ${pluralize(result.applied.length, "team member")} to ${name}`, target ? [{ label: "View Team", run: () => openTeam(target.id) }] : []);
 }
 function removeMembers(rows) {
   const team = currentTeam();
   const result = storeRun("team", rows.map((r) => r.id), { team: "" });
   if (!result) return;
-  finishMemberChange(result, `Removed ${pluralize(result.applied.length, "student")} from ${team.name}. They're still students.`);
+  finishMemberChange(result, `Removed ${pluralize(result.applied.length, "team member")} from ${team.name}. They're still students.`);
 }
 
 // ---------- Navigation ----------
@@ -574,6 +697,7 @@ function openTeam(id, tab = "members") {
   state.teamSearch = "";
   state.teamChip = "all";
   state.teamHistoryShown = 20;
+  state.teamHistoryFilter = { ...TEAM_HISTORY_BLANK };
   state.teamMenu = null;
   state.profileReturnTeam = null;
   changeTeamPage(() => navigate("teams"), teamNameEl(id), () => document.querySelector(".team-title"));
@@ -585,13 +709,21 @@ function leaveTeam() {
   changeTeamPage(() => navigate("teams"), document.querySelector(".team-title"), () => teamNameEl(id));
 }
 
-// ---------- Create, edit and delete ----------
-function teamForm({ title, submit, name = "", description = "", id = "" }) {
+// ---------- Create, edit and remove ----------
+// Color swatches: radio buttons (so arrow keys move between them), each showing the team's initials in that color.
+function teamColorField(name, chosen) {
+  const initials = esc(teamMonogram(name || "Team"));
+  return `<fieldset class="field team-color-field"><legend>Color</legend><div class="team-swatches">${TEAM_COLORS.map(
+    (c) => `<label class="team-swatch" style="${teamMarkStyle(c)}" title="${esc(c.label)}"><input type="radio" name="color" value="${esc(c.key)}" ${c.key === chosen ? "checked" : ""}><span class="team-swatch-mark" aria-hidden="true">${initials}</span><span class="sr-only">${esc(c.label)}</span></label>`,
+  ).join("")}</div><p class="hint">Helps people tell teams apart on cards and the team page. The name always shows too.</p></fieldset>`;
+}
+function teamForm({ title, submit, name = "", description = "", id = "", color = "" }) {
   state.modal = "team-form";
+  const chosen = color || nextTeamColor(teamRecords());
   openModal(
     title,
     "",
-    `<form id="team-form" data-team="${esc(id)}"><div class="field"><label for="team-form-name">Team Name</label><input id="team-form-name" name="name" required autocomplete="off" value="${esc(name)}" placeholder="For example, Cloud Platform"></div><div class="field"><label for="team-form-description">Description <span class="optional">Optional</span></label><textarea id="team-form-description" name="description" rows="3" placeholder="What this team does, so people can tell it apart from similar teams">${esc(description)}</textarea></div><p class="inline-error" id="team-form-error" role="alert"></p><p class="hint">Teams are for reporting. Adding someone to a team doesn't change their voucher, admin group or access.</p></form>`,
+    `<form id="team-form" data-team="${esc(id)}"><div class="field"><label for="team-form-name">Team Name</label><input id="team-form-name" name="name" required autocomplete="off" value="${esc(name)}" placeholder="For example, Cloud Platform"></div><div class="field"><label for="team-form-description">Description <span class="optional">Optional</span></label><textarea id="team-form-description" name="description" rows="3" placeholder="What this team does, so people can tell it apart from similar teams">${esc(description)}</textarea></div>${teamColorField(name, chosen)}<p class="inline-error" id="team-form-error" role="alert"></p><p class="hint">Teams are for reporting. Adding someone to a team doesn't change their voucher, admin group or access.</p></form>`,
     `<div class="actions">${btn("Cancel", "close-modal", "text")}<button class="button primary" type="submit" form="team-form">${esc(submit)}</button></div>`,
     "",
     true,
@@ -607,7 +739,7 @@ function openDeleteTeam(id) {
   state.deleteTeamId = id;
   const members = s.members.length;
   const move = members
-    ? `<p>${pluralize(members, "student is", "students are")} in this team. Choose where ${members === 1 ? "they go" : "they go"}:</p><div class="choice-list" role="radiogroup" aria-label="Where Members Go">${
+    ? `<p>${pluralize(members, "team member is", "team members are")} in this team. Choose where ${members === 1 ? "they go" : "they go"}:</p><div class="choice-list" role="radiogroup" aria-label="Where Members Go">${
         others.length
           ? `<label class="choice"><input type="radio" name="team-delete-mode" value="move" checked><span>Move Them To</span><select id="team-delete-target" aria-label="Team to Move Them To">${others.map((name) => `<option>${esc(name)}</option>`).join("")}</select></label>`
           : ""
@@ -618,10 +750,10 @@ function openDeleteTeam(id) {
     ? `<p class="bulk-line">${names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} others` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} will lose access to this team.</p>`
     : "";
   openModal(
-    `Delete ${esc(team.name)}?`,
+    `Remove ${esc(team.name)}?`,
     "",
-    `<div data-spec="teams.delete-dialog" data-spec-label="Delete team dialog">${move}${access}<p class="hint">Its history stays in the activity log. Reports already run keep the team's name.</p></div>`,
-    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn(members ? `Move ${members} and delete` : "Delete Team", "team-delete-confirm", "danger", 'id="team-delete-confirm"')}</div>`,
+    `<div data-spec="teams.delete-dialog" data-spec-label="Remove team dialog">${move}${access}<p class="hint">Its history stays in the activity log. Reports already run keep the team's name.</p></div>`,
+    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn(members ? `Move ${members} and remove` : "Remove Team", "team-delete-confirm", "danger", 'id="team-delete-confirm"')}</div>`,
     "",
     true,
   );
@@ -633,7 +765,7 @@ function syncDeleteLabel() {
   const members = teamMembers(team).length;
   if (!members) return;
   const mode = document.querySelector("input[name=team-delete-mode]:checked")?.value;
-  button.textContent = mode === "move" ? `Move ${members} and delete` : "Delete Team";
+  button.textContent = mode === "move" ? `Move ${members} and remove` : "Remove Team";
 }
 function confirmDeleteTeam() {
   const team = teamById(state.deleteTeamId);
@@ -652,7 +784,7 @@ function confirmDeleteTeam() {
     state.teamSel = (state.teamSel || []).filter((id) => id !== team.id);
     if (state.teamId === team.id) state.teamId = null;
     navigate("teams");
-    toast(`Deleted ${team.name}${members.length ? `. ${pluralize(members.length, "student")} ${mode === "move" ? `moved to ${target}` : "now in no team"}` : ""}${lost ? `. ${pluralize(lost, "person", "people")} lost access` : ""}.`);
+    toast(`Removed ${team.name}${members.length ? `. ${pluralize(members.length, "team member")} ${mode === "move" ? `moved to ${target}` : "now in no team"}` : ""}${lost ? `. ${pluralize(lost, "person", "people")} lost access` : ""}.`);
   } catch (error) {
     db = store.view();
     render();
@@ -666,10 +798,10 @@ function openBulkDeleteTeams() {
   state.modal = "teams-bulk-delete";
   state.bulkDeleteIds = deletable.map((t) => t.id);
   openModal(
-    deletable.length ? `Delete ${pluralize(deletable.length, "empty team")}?` : "These teams have members",
+    deletable.length ? `Remove ${pluralize(deletable.length, "empty team")}?` : "These teams have members",
     "",
-    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then delete it.</li>`).join("")}</ul></div>` : ""}`,
-    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Delete ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger") : ""}</div>`,
+    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then remove it.</li>`).join("")}</ul></div>` : ""}`,
+    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Remove ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger") : ""}</div>`,
     "",
     true,
   );
@@ -682,7 +814,7 @@ function confirmBulkDeleteTeams() {
     state.modal = null;
     state.teamSel = [];
     render();
-    toast(`Deleted ${pluralize(ids.length, "team")}`);
+    toast(`Removed ${pluralize(ids.length, "team")}`);
   } catch (error) {
     db = store.view();
     render();
@@ -699,7 +831,7 @@ function openGiveAccess(team, anchor) {
     items: people.map((u) => ({ value: u.id, label: `${u.name} · ${u.role}` })),
     multi: true,
     placeholder: "Search portal users",
-    note: "They'll see this team's students and reports. Their role doesn't change.",
+    note: "They'll see this team's members and reports. Their role doesn't change.",
     applyLabel: "Give Access",
     returnSelector: "#team-give-access",
     onPick: (ids) => {
@@ -709,19 +841,378 @@ function openGiveAccess(team, anchor) {
   });
 }
 
-// ---------- Add Students to a team: one dialog, three tabs ----------
-// Choose Existing Students (pick from the directory), Invite New Students (the same entry form as
+// ---------- Add Team Members to a team: one dialog, three tabs ----------
+// Choose Existing Team Members (pick from the directory), Invite New Team Members (the same entry form as
 // Students → Add Students → Individuals) and Upload a CSV (the same import). All three live in the app's
 // one dialog under one title, so switching tabs swaps the content without replaying the entrance.
 // Invite and CSV are the existing flows with this team filled in; once a student is saved or a file is
 // chosen the tabs step aside, because the person has committed to that route.
 var TEAM_ADD_TABS = [
-  ["choose", "Choose Existing Students"],
-  ["invite", "Invite New Students"],
+  ["choose", "Choose Existing Team Members"],
+  ["invite", "Invite New Team Members"],
   ["csv", "Upload a CSV"],
 ];
 function addPanelState() {
   return state.addPanel;
+}
+// ---------- Date joined (ticket 6) ----------
+// One effective date for everyone added in one go, in all three tabs. It defaults to today and can go
+// back up to two years, never forward. Stored as midday UTC on that day (or now, for today), so it shows
+// as the same day in any US time zone.
+var TEAM_JOIN_YEARS_BACK = 2;
+function dayKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function joinLimits() {
+  const today = new Date();
+  const earliest = new Date(today);
+  earliest.setFullYear(today.getFullYear() - TEAM_JOIN_YEARS_BACK);
+  return { min: dayKey(earliest), max: dayKey(today) };
+}
+function joinError(key) {
+  const { min, max } = joinLimits();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "") || Number.isNaN(Date.parse(key))) return "Enter a valid date.";
+  if (key > max) return "The date can't be in the future.";
+  if (key < min) return `Choose a date within the last ${TEAM_JOIN_YEARS_BACK} years.`;
+  return "";
+}
+function joinIso(key) {
+  return key === joinLimits().max ? new Date().toISOString() : `${key}T12:00:00.000Z`;
+}
+// The chosen date, or null after showing why it can't be used (the picker opens so it can be fixed).
+function checkedJoinDate() {
+  const p = addPanelState();
+  if (!p) return null;
+  const error = joinError(p.joinedOn);
+  p.joinError = error;
+  const message = document.getElementById("team-join-error");
+  if (message) message.textContent = error;
+  if (error) openJoinPicker();
+  return error ? null : joinIso(p.joinedOn);
+}
+// The date as people read it: "Today", or "Nov 3, 2026".
+function joinLabel(key) {
+  if (key === joinLimits().max) return "Today";
+  return joinLong(key) || "Choose a Date";
+}
+function joinLong(key) {
+  const date = keyDate(key);
+  return date ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+}
+function keyDate(key) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return null;
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getMonth() === m - 1 ? date : null;
+}
+// Typed dates: "11/3/2026", "11-3-26" or "Nov 3, 2026". Returns a day key or "".
+function parseJoinText(text) {
+  const raw = String(text || "").trim();
+  const us = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
+  let date = null;
+  if (us) {
+    const year = us[3].length === 2 ? 2000 + Number(us[3]) : Number(us[3]);
+    date = new Date(year, Number(us[1]) - 1, Number(us[2]));
+    if (date.getMonth() !== Number(us[1]) - 1) date = null;
+  } else if (/[a-z]/i.test(raw) && /\d{4}/.test(raw)) {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) date = parsed;
+  }
+  return date ? dayKey(date) : "";
+}
+// Sits beside the dialog's primary button: "Date Joined [Today]". Clicking it opens a calendar
+// (designed in SANS UI, Date picker menu, single date) that can also be typed into. Nothing changes
+// until Apply.
+function teamJoinControl() {
+  const p = addPanelState();
+  const error = p.joinError || "";
+  return `<div class="team-join" data-spec="teams.add-date" data-spec-label="Date joined"><span class="team-join-label" id="team-join-label">Date Joined</span><button type="button" class="team-join-button" data-action="team-join-edit" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="team-join-label team-join-value" aria-describedby="team-join-hint team-join-error">${icon("schedule")}<span id="team-join-value">${esc(joinLabel(p.joinedOn))}</span>${icon("chevron")}</button><span class="sr-only" id="team-join-hint">Applies to everyone you add now. Choose an earlier date if they joined the team before today.</span><p class="team-join-error" id="team-join-error" role="alert">${esc(error)}</p></div>`;
+}
+
+// ---------- The calendar ----------
+// One date picker (SANS UI "Date picker menu") shared by Date Joined (single date, Figma 1150:6988) and
+// the History date range (range, Figma 1150:1926). openDatePicker(spec) takes:
+//   trigger   the button that opens it (gets aria-expanded; focus returns to it)
+//   label     what is being chosen, e.g. "Date Joined"
+//   min, max  day keys outside which days are disabled
+//   validate  (key) => error message or ""
+//   single:  value (day key or "") and apply(key)
+//   range:   range: true, value { start, end } (keys or "") and apply({ start, end })
+// US calendars: weeks start on Sunday.
+const DATE_WEEKDAYS = [["Su", "Sunday"], ["Mo", "Monday"], ["Tu", "Tuesday"], ["We", "Wednesday"], ["Th", "Thursday"], ["Fr", "Friday"], ["Sa", "Saturday"]];
+// The open picker: { spec, root, view: Date (first of month), focus: key, draft: key (single) or
+// start/end/hover (range) }
+let joinPicker = null;
+const DATE_ARROW_BACK = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m0 0 6 6m-6-6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const DATE_ARROW_NEXT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Rolling ranges ending today.
+const DATE_PRESETS = [
+  ["week", "Last Week", (d) => d.setDate(d.getDate() - 6)],
+  ["month", "Last Month", (d) => d.setMonth(d.getMonth() - 1, d.getDate() + 1)],
+  ["year", "Last Year", (d) => d.setFullYear(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)],
+];
+function presetRange(key) {
+  const preset = DATE_PRESETS.find(([k]) => k === key);
+  const start = new Date();
+  preset[2](start);
+  return { start: dayKey(start), end: dayKey(new Date()) };
+}
+function datePickerHtml(spec) {
+  const label = esc(spec.label);
+  const month = `<div class="date-pop-month"><button type="button" class="date-pop-nav" data-date-nav="-1" aria-label="Previous Month">${DATE_ARROW_BACK}</button><p class="date-pop-title" aria-live="polite"></p><button type="button" class="date-pop-nav" data-date-nav="1" aria-label="Next Month">${DATE_ARROW_NEXT}</button></div>`;
+  const field = (which, name) => `<input type="text" class="date-pop-input" id="date-pop-${which}" data-date-field="${which}" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="mm/dd/yyyy" aria-label="${name}, mm/dd/yyyy" aria-describedby="date-pop-text-error">`;
+  const entry = spec.range
+    ? `<div class="date-pop-entry is-range">${field("start", "Start Date")}<span class="date-pop-dash" aria-hidden="true">–</span>${field("end", "End Date")}</div><div class="date-pop-presets" role="group" aria-label="Quick Ranges">${DATE_PRESETS.map(([key, text]) => `<button type="button" class="date-pop-preset" data-date-preset="${key}">${text}</button>`).join("")}</div>`
+    : `<div class="date-pop-entry">${field("single", label)}<button type="button" class="date-pop-today" data-date-today>Today</button></div>`;
+  return `<div class="date-pop${spec.range ? " is-range" : ""}" role="dialog" aria-modal="false" aria-label="Choose ${label}" data-spec="${esc(spec.dataSpec || "teams.add-date-picker")}" data-spec-label="${label} picker"><div class="date-pop-content">${month}${entry}<p class="date-pop-error" id="date-pop-text-error" role="alert"></p><div class="date-pop-grid" role="grid" aria-label="${label}"${spec.range ? ' aria-multiselectable="true"' : ""}></div></div><div class="date-pop-footer"><button type="button" class="button" data-date-cancel>Cancel</button><button type="button" class="button primary" data-date-apply>Apply</button></div></div>`;
+}
+// The range as drawn: the chosen start and end, or start to the hovered day while picking the end.
+function drawnRange() {
+  const p = joinPicker;
+  if (!p.spec.range || !p.start) return null;
+  let end = p.end || (p.hover && p.hover !== p.start ? p.hover : "");
+  if (!end) return { start: p.start, end: p.start };
+  return end < p.start ? { start: end, end: p.start } : { start: p.start, end };
+}
+function paintJoinPicker(focusDay) {
+  if (!joinPicker) return;
+  const { root, view, spec } = joinPicker;
+  const { min, max } = spec;
+  const today = dayKey(new Date());
+  const month = view.getMonth();
+  root.querySelector(".date-pop-title").textContent = view.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const prevEnd = new Date(view.getFullYear(), month, 0);
+  const nextStart = new Date(view.getFullYear(), month + 1, 1);
+  root.querySelector('[data-date-nav="-1"]').disabled = dayKey(prevEnd) < min;
+  root.querySelector('[data-date-nav="1"]').disabled = dayKey(nextStart) > max;
+  const todayButton = root.querySelector("[data-date-today]");
+  if (todayButton) todayButton.disabled = today < min || today > max;
+  const range = drawnRange();
+  const chosen = spec.range ? [joinPicker.start, joinPicker.end].filter(Boolean) : [joinPicker.draft];
+  const start = new Date(view.getFullYear(), month, 1 - view.getDay());
+  const focus = joinPicker.focus;
+  const head = `<div class="date-pop-row" role="row">${DATE_WEEKDAYS.map(([short, long]) => `<span class="date-pop-weekday" role="columnheader"><abbr title="${long}">${short}</abbr></span>`).join("")}</div>`;
+  let rows = "";
+  for (let w = 0; w < 6; w += 1) {
+    let cells = "";
+    for (let d = 0; d < 7; d += 1) {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + d);
+      const key = dayKey(date);
+      const out = key < min || key > max;
+      const ends = range && range.start !== range.end;
+      const inBand = ends && key >= range.start && key <= range.end;
+      const selected = range ? key === range.start || key === range.end : chosen.includes(key);
+      const classes = [
+        "date-pop-day",
+        date.getMonth() !== month && "is-outside",
+        key === today && "is-today",
+        selected && "is-selected",
+        inBand && "in-range",
+        ends && key === range.start && "range-start",
+        ends && key === range.end && "range-end",
+        range && !joinPicker.end && joinPicker.hover && "is-preview",
+      ].filter(Boolean).join(" ");
+      const label = `${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${key === today ? ", Today" : ""}`;
+      cells += `<span role="gridcell" aria-selected="${Boolean(selected || inBand)}"><button type="button" class="${classes}" data-date-key="${key}" tabindex="${key === focus ? 0 : -1}" aria-label="${label}"${out ? " disabled" : ""}>${date.getDate()}${key === today ? '<span class="date-pop-dot" aria-hidden="true"></span>' : ""}</button></span>`;
+    }
+    rows += `<div class="date-pop-row" role="row">${cells}</div>`;
+  }
+  const grid = root.querySelector(".date-pop-grid");
+  const hadFocus = grid.contains(document.activeElement);
+  grid.innerHTML = head + rows;
+  if (hadFocus && !focusDay) root.querySelector(`[data-date-key="${focus}"]`)?.focus({ preventScroll: true });
+  root.querySelectorAll("[data-date-preset]").forEach((button) => {
+    const r = presetRange(button.dataset.datePreset);
+    button.setAttribute("aria-pressed", String(joinPicker.start === r.start && joinPicker.end === r.end));
+  });
+  if (focusDay) root.querySelector(`[data-date-key="${focus}"]`)?.focus();
+}
+function showMonthOf(key) {
+  const date = keyDate(key);
+  joinPicker.view = new Date(date.getFullYear(), date.getMonth(), 1);
+}
+function fillDateFields(skip) {
+  const p = joinPicker;
+  const set = (which, key) => {
+    const input = p.root.querySelector(`[data-date-field="${which}"]`);
+    if (input && which !== skip) input.value = key ? joinLong(key) : "";
+  };
+  if (p.spec.range) {
+    set("start", p.start);
+    set("end", p.end);
+  } else set("single", p.draft);
+}
+function setJoinDraft(key, { focusDay = false, fromTyping = false } = {}) {
+  if (!joinPicker) return;
+  joinPicker.draft = key;
+  joinPicker.focus = key;
+  showMonthOf(key);
+  if (!fromTyping) fillDateFields();
+  showJoinTextError("");
+  paintJoinPicker(focusDay);
+}
+// A click in range mode: the first picks the start, the second the end (swapping if it's earlier);
+// a third starts again.
+function pickRangeDay(key) {
+  const p = joinPicker;
+  if (!p.start || p.end) {
+    p.start = key;
+    p.end = "";
+  } else if (key < p.start) {
+    p.end = p.start;
+    p.start = key;
+  } else p.end = key;
+  p.hover = "";
+  p.focus = key;
+  fillDateFields();
+  showJoinTextError("");
+  paintJoinPicker(true);
+}
+function showJoinTextError(message) {
+  if (!joinPicker) return;
+  joinPicker.root.querySelector(".date-pop-error").textContent = message;
+  joinPicker.root.querySelectorAll(".date-pop-input").forEach((input) => input.setAttribute("aria-invalid", String(Boolean(message) && input === document.activeElement)));
+}
+// Opens below the trigger when it fits, otherwise above (in a dialog footer, usually above). Fixed to
+// the viewport so a dialog's scrolling body can't clip it.
+function placeJoinPicker() {
+  if (!joinPicker) return;
+  const button = joinPicker.spec.trigger;
+  if (!button?.isConnected) return closeJoinPicker({ refocus: false });
+  const gap = 8;
+  const edge = 12;
+  const box = button.getBoundingClientRect();
+  const pop = joinPicker.root;
+  pop.style.maxHeight = "";
+  const width = pop.offsetWidth;
+  const below = window.innerHeight - box.bottom - gap - edge;
+  const above = box.top - gap - edge;
+  const up = below < pop.offsetHeight && above > below;
+  // Short screens: never cover the button; the calendar scrolls inside instead.
+  pop.style.maxHeight = `${Math.max(200, up ? above : below)}px`;
+  const height = pop.offsetHeight;
+  const top = up ? box.top - gap - height : box.bottom + gap;
+  const left = joinPicker.spec.align === "left" ? Math.min(box.left, window.innerWidth - edge - width) : Math.min(Math.max(edge, box.right - width), window.innerWidth - edge - width);
+  pop.style.top = `${Math.round(top)}px`;
+  pop.style.left = `${Math.round(Math.max(edge, left))}px`;
+  pop.classList.toggle("is-above", up);
+  pop.style.transformOrigin = `${Math.round(box.left + box.width / 2 - left)}px ${up ? "100%" : "0"}`;
+}
+function openDatePicker(spec) {
+  const button = spec.trigger;
+  if (!button?.isConnected) return;
+  if (joinPicker?.root.isConnected && joinPicker.spec.trigger === button) return joinPicker.root.querySelector(".is-selected, [tabindex='0']")?.focus();
+  if (joinPicker) closeJoinPicker({ refocus: false });
+  const wrap = document.createElement("div");
+  wrap.innerHTML = datePickerHtml(spec);
+  const root = wrap.firstElementChild;
+  button.parentElement.append(root);
+  const today = dayKey(new Date());
+  const fallback = today > spec.max ? spec.max : today < spec.min ? spec.min : today;
+  if (spec.range) {
+    const { start = "", end = "" } = spec.value || {};
+    joinPicker = { spec, root, start, end, hover: "", focus: start || fallback, view: new Date() };
+    showMonthOf(end || start || fallback);
+    fillDateFields();
+    paintJoinPicker(false);
+  } else {
+    const start = spec.value && !spec.validate(spec.value) ? spec.value : fallback;
+    joinPicker = { spec, root, draft: start, focus: start, view: new Date() };
+    setJoinDraft(start);
+    // An empty value opens on today without choosing it yet.
+    if (!spec.value) {
+      joinPicker.draft = "";
+      fillDateFields();
+      paintJoinPicker(false);
+    }
+  }
+  button.setAttribute("aria-expanded", "true");
+  placeJoinPicker();
+  requestAnimationFrame(() => root.classList.add("is-open"));
+  root.querySelector(`[data-date-key="${joinPicker.focus}"]`)?.focus({ preventScroll: true });
+}
+function closeJoinPicker({ refocus = true } = {}) {
+  if (!joinPicker) return;
+  const { root, spec } = joinPicker;
+  joinPicker = null;
+  const button = spec.trigger;
+  button?.setAttribute("aria-expanded", "false");
+  root.classList.remove("is-open");
+  root.classList.add("is-closing");
+  const done = () => root.remove();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
+  else {
+    root.addEventListener("transitionend", done, { once: true });
+    setTimeout(done, 200);
+  }
+  if (refocus && button?.isConnected && root.contains(document.activeElement)) button.focus();
+}
+// Text typed but not yet matched to a day still counts when Apply is pressed.
+function readTypedDate(which, current) {
+  const input = joinPicker.root.querySelector(`[data-date-field="${which}"]`);
+  const text = input.value.trim();
+  if (!text || text === joinLong(current)) return { key: text ? current : "" };
+  const key = parseJoinText(text);
+  const problem = key ? joinPicker.spec.validate(key) : "Enter a date like 11/03/2026.";
+  return problem ? { problem, input } : { key };
+}
+function applyJoinPicker() {
+  if (!joinPicker) return;
+  const { spec } = joinPicker;
+  const fail = (problem, input) => {
+    showJoinTextError(problem);
+    input?.focus();
+    input?.setAttribute("aria-invalid", "true");
+  };
+  if (spec.range) {
+    const start = readTypedDate("start", joinPicker.start);
+    if (start.problem) return fail(start.problem, start.input);
+    const end = readTypedDate("end", joinPicker.end);
+    if (end.problem) return fail(end.problem, end.input);
+    let a = start.key;
+    let b = end.key || start.key; // one day chosen: that day alone
+    if (!a && b) a = b;
+    if (!a) return fail("Choose a start date, or Cancel.", joinPicker.root.querySelector('[data-date-field="start"]'));
+    if (b < a) [a, b] = [b, a];
+    closeJoinPicker();
+    return spec.apply({ start: a, end: b });
+  }
+  const typed = readTypedDate("single", joinPicker.draft);
+  if (typed.problem) return fail(typed.problem, typed.input);
+  if (!typed.key) return fail("Choose a day, or Cancel.", joinPicker.root.querySelector('[data-date-field="single"]'));
+  closeJoinPicker();
+  spec.apply(typed.key);
+}
+function joinPickerMove(key, days, months) {
+  const date = keyDate(key);
+  const next = months ? new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate())) : new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  const { min, max } = joinPicker.spec;
+  const target = dayKey(next) < min ? min : dayKey(next) > max ? max : dayKey(next);
+  joinPicker.focus = target;
+  if (joinPicker.spec.range && joinPicker.start && !joinPicker.end) joinPicker.hover = target;
+  showMonthOf(target);
+  paintJoinPicker(true);
+}
+// Date Joined, in the Add Team Members dialog.
+function openJoinPicker() {
+  const p = addPanelState();
+  const trigger = document.querySelector(".team-join .team-join-button");
+  if (!p || !trigger) return;
+  openDatePicker({
+    trigger,
+    label: "Date Joined",
+    value: p.joinedOn,
+    ...joinLimits(),
+    validate: joinError,
+    apply(key) {
+      p.joinedOn = key;
+      p.joinError = "";
+      const message = document.getElementById("team-join-error");
+      if (message) message.textContent = "";
+      const value = document.getElementById("team-join-value");
+      if (value) value.textContent = joinLabel(key);
+    },
+  });
 }
 function teamAddTeam() {
   return state.addPanel && teamById(state.addPanel.teamId);
@@ -735,7 +1226,7 @@ function teamAddTab() {
   return null;
 }
 function teamAddTabs(active) {
-  return `<div class="drawer-tabs team-add-tabs" role="tablist" aria-label="How to Add Students">${TEAM_ADD_TABS.map(
+  return `<div class="drawer-tabs team-add-tabs" role="tablist" aria-label="How to Add Team Members">${TEAM_ADD_TABS.map(
     ([key, label]) => `<button type="button" role="tab" id="team-add-tab-${key}" aria-selected="${active === key}" tabindex="${active === key ? 0 : -1}" data-action="team-add-tab" data-tab="${key}">${label}</button>`,
   ).join("")}</div>`;
 }
@@ -746,21 +1237,45 @@ openModal = function (title, description, body, footer = "", stepsHtml = "", com
   const inFlow = team && /^(team-add|student-|upload|uploading|discard)/.test(state.modal || "");
   const tab = teamAddTab();
   if (inFlow && state.modal !== "discard") {
-    title = `Add Students to ${esc(team.name)}`;
+    title = `Add Team Members to ${esc(team.name)}`;
     if (tab) {
-      description = "Choose students already in your organization, invite new ones, or upload a CSV.";
+      description = "Choose people already in your organization, invite new ones, or upload a CSV.";
       stepsHtml = teamAddTabs(tab) + stepsHtml;
+      // The date sits right before the buttons, so it's read just before adding.
+      if (footer.includes('<div class="actions">')) footer = footer.replace('<div class="actions">', `${teamJoinControl()}<div class="actions">`);
       compact = false;
     }
   }
   const result = teamsBaseOpenModal(title, description, body, footer, stepsHtml, compact);
+  if (inFlow) teamMemberWording($("#modal"));
   $("#modal").classList.toggle("team-add-modal", Boolean(inFlow && state.modal !== "discard"));
   if (inFlow && tab) {
     $("#modal").dataset.spec = "teams.add-panel"; // name kept from the old side panel: Hobnob notes are attached to it
-    $("#modal").dataset.specLabel = "Add students dialog";
+    $("#modal").dataset.specLabel = "Add team members dialog";
   }
   return result;
 };
+// The invite and CSV steps are the Students page's own forms. Inside a team's dialog the people being
+// added are the team's members, so their wording says so. Only visible text changes (never ids, names
+// or table data), and a capital after a sentence start stays sentence case.
+function teamMemberWording(root) {
+  if (!root) return;
+  const swap = (text) =>
+    text.replace(/([.!?]\s+|)\b(S|s)tudent(s?)\b/g, (m, start, cap, plural, at) => {
+      const word = "eam member" + (plural ? "s" : "");
+      if (cap === "s") return start + "t" + word;
+      const opensSentence = start !== "" || !text.slice(0, at).trim();
+      const titled = /^\s+[A-Z]/.test(text.slice(at + m.length)); // "Student Email" is a title-case label
+      return start + (opensSentence && !titled ? "T" + word : "Team M" + word.slice(5));
+    });
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (/student/i.test(n.nodeValue) && !n.parentElement.closest("td, select, option, script, style") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  const nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach((n) => (n.nodeValue = swap(n.nodeValue)));
+  root.querySelectorAll("input[placeholder*='student' i]").forEach((el) => (el.placeholder = "Enter their email"));
+}
 // New students invited from a team start in that team, and the next one does too.
 const teamsBaseStudentForm = studentForm;
 studentForm = function (...args) {
@@ -772,9 +1287,28 @@ studentForm = function (...args) {
 const teamsBaseStageCSV = stageCSV;
 stageCSV = function (...args) {
   const team = teamAddTeam();
+  const joinedAt = team ? checkedJoinDate() : null;
+  if (team && !joinedAt) return; // the date field says what's wrong
   const result = teamsBaseStageCSV(...args);
-  if (team && state.upload?.rows) state.upload.rows.forEach((row) => { if (!row.team) row.team = team.name; });
+  if (team && state.upload?.rows)
+    state.upload.rows.forEach((row) => {
+      if (!row.team) row.team = team.name;
+      if (row.team === team.name) row.teamJoinedAt = joinedAt;
+    });
   return result;
+};
+// Invitations sent from a team's dialog carry the chosen date for that team.
+const teamsBaseStudentSend = studentSend;
+studentSend = function (...args) {
+  const team = teamAddTeam();
+  if (team) {
+    const joinedAt = checkedJoinDate();
+    if (!joinedAt) return toast("Check the Date Joined before sending.");
+    state.drafts.forEach((d) => {
+      if (d.team === team.name) d.teamJoinedAt = joinedAt;
+    });
+  }
+  return teamsBaseStudentSend(...args);
 };
 $("#modal").addEventListener("close", () => {
   if (!state.addPanel) return;
@@ -786,7 +1320,7 @@ $("#modal").addEventListener("close", () => {
 function openAddPanel(teamId) {
   const team = teamById(teamId);
   if (!team) return;
-  state.addPanel = { teamId, q: "", team: "any", group: "any", voucher: "any", picked: [], returnFocus: document.activeElement?.id || "team-add-button" };
+  state.addPanel = { teamId, q: "", team: "any", group: "any", voucher: "any", picked: [], joinedOn: joinLimits().max, joinError: "", returnFocus: document.activeElement?.id || "team-add-button" };
   showTeamAddTab("choose");
 }
 function showTeamAddTab(tab) {
@@ -823,7 +1357,7 @@ function addCandidates(p, team) {
 function selectFilter(id, label, value, options) {
   return `<label class="drawer-filter" for="${id}"><span>${label}</span><select id="${id}">${options.map(([v, text]) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(text)}</option>`).join("")}</select></label>`;
 }
-// Choose Existing Students. The first paint opens the tab; later paints (typing, ticking, filtering)
+// Choose Existing Team Members. The first paint opens the tab; later paints (typing, ticking, filtering)
 // redraw only the body and footer, keeping focus, caret and list scroll where they were.
 function paintAddPanel(open = false) {
   const p = addPanelState();
@@ -839,7 +1373,7 @@ function paintAddPanel(open = false) {
   const list = addCandidates(p, team);
   const eligible = list.filter((u) => !u.teams.includes(team.name));
   const allOn = eligible.length > 0 && eligible.every((u) => p.picked.includes(u.id));
-  const body = `<div class="drawer-section"><div class="search drawer-search">${icon("search")}<input id="drawer-search" placeholder="Search name or email" aria-label="Search students" value="${esc(p.q)}" autocomplete="off"></div><div class="drawer-filters">${selectFilter("drawer-team", "Team", p.team, [["any", "Any Team"], ["none", "No Team"], ...db.teams.filter((n) => n !== team.name).map((n) => [n, n])])}${selectFilter("drawer-group", "Admin Group", p.group, [["any", "Any"], ["none", "No Admin Group"], ...db.groups.map((n) => [n, n])])}${selectFilter("drawer-voucher", "Voucher", p.voucher, [["any", "Any"], ["none", "No Voucher"], ...db.vouchers.map((n) => [n, n])])}</div><label class="drawer-select-all"><input type="checkbox" class="row-check" id="drawer-all" ${allOn ? "checked" : ""} ${eligible.length ? "" : "disabled"}><span>Select all ${eligible.length} matching</span></label><div class="drawer-list" role="group" aria-label="Students">${
+  const body = `<div class="drawer-section"><div class="search drawer-search">${icon("search")}<input id="drawer-search" placeholder="Search name or email" aria-label="Search people" value="${esc(p.q)}" autocomplete="off"></div><div class="drawer-filters">${selectFilter("drawer-team", "Team", p.team, [["any", "Any Team"], ["none", "No Team"], ...db.teams.filter((n) => n !== team.name).map((n) => [n, n])])}${selectFilter("drawer-group", "Admin Group", p.group, [["any", "Any"], ["none", "No Admin Group"], ...db.groups.map((n) => [n, n])])}${selectFilter("drawer-voucher", "Voucher", p.voucher, [["any", "Any"], ["none", "No Voucher"], ...db.vouchers.map((n) => [n, n])])}</div><label class="drawer-select-all"><input type="checkbox" class="row-check" id="drawer-all" ${allOn ? "checked" : ""} ${eligible.length ? "" : "disabled"}><span>Select all ${eligible.length} matching</span></label><div class="drawer-list" role="group" aria-label="People">${
     list.length
       ? list
           .slice(0, 300)
@@ -849,12 +1383,12 @@ function paintAddPanel(open = false) {
             return `<label class="drawer-person${inTeam ? " is-disabled" : ""}${p.picked.includes(u.id) ? " is-picked" : ""}"><input type="checkbox" class="row-check" data-pick="${esc(u.id)}" ${p.picked.includes(u.id) ? "checked" : ""} ${inTeam ? "disabled" : ""}><span class="face">${esc(initial(u.name || u.email))}</span><span class="drawer-person-text"><strong>${esc(u.name || u.email)}</strong><span>${esc(where)}${u.groups.length ? ` · ${esc(u.groups[0])}` : ""}</span></span>${!inTeam && u.teams.length ? `<span class="move-tag">Moves</span>` : ""}</label>`;
           })
           .join("")
-      : `<p class="drawer-empty">No students match. Try another search or filter, or invite them as new students.</p>`
+      : `<p class="drawer-empty">No one matches. Try another search or filter, or invite them as new team members.</p>`
   }</div></div>`;
   const summary = picked.length
-    ? `<strong>${pluralize(picked.length, "student")} selected</strong><span>${[moving ? `${moving} will move from ${moving === 1 ? "another team" : "other teams"}` : "", fresh ? `${fresh} ${fresh === 1 ? "has" : "have"} no team yet` : ""].filter(Boolean).join(" · ")}</span>`
-    : `<strong>No one selected yet</strong><span>Pick the students to add to this team</span>`;
-  const footer = `<div class="drawer-summary" role="status">${summary}</div><div class="actions">${btn("Cancel", "close-modal")}${btn(picked.length ? `Add ${pluralize(picked.length, "student")}` : "Add Students", "drawer-add", "primary", picked.length ? "" : "disabled")}</div>`;
+    ? `<strong>${pluralize(picked.length, "person", "people")} selected</strong><span>${[moving ? `${moving} will move from ${moving === 1 ? "another team" : "other teams"}` : "", fresh ? `${fresh} ${fresh === 1 ? "has" : "have"} no team yet` : ""].filter(Boolean).join(" · ")}</span>`
+    : `<strong>No one selected yet</strong><span>Pick the people to add to this team</span>`;
+  const footer = `<div class="drawer-summary" role="status">${summary}</div><div class="actions">${btn("Cancel", "close-modal")}${btn(picked.length ? `Add ${pluralize(picked.length, "Team Member")}` : "Add Team Members", "drawer-add", "primary", picked.length ? "" : "disabled")}</div>`;
   if (open || !modal.open || !modal.querySelector(".drawer-section")) {
     openModal("", "", body, footer);
     modal.querySelector(".modal-body")?.classList.add("drawer-body");
@@ -862,7 +1396,7 @@ function paintAddPanel(open = false) {
     return;
   }
   modal.querySelector(".modal-body").innerHTML = body;
-  modal.querySelector(".modal-footer").innerHTML = footer;
+  modal.querySelector(".modal-footer").innerHTML = footer.replace('<div class="actions">', `${teamJoinControl()}<div class="actions">`);
   const listEl = modal.querySelector(".drawer-list");
   if (listEl) listEl.scrollTop = listScroll;
   if (focus && document.getElementById(focus)) {
@@ -876,9 +1410,11 @@ function addPicked() {
   const team = teamById(p.teamId);
   const ids = [...p.picked];
   if (!ids.length || !team) return;
+  const joinedAt = checkedJoinDate();
+  if (!joinedAt) return;
   closeAddPanel();
   if (state.teamId !== team.id) openTeam(team.id);
-  const result = storeRun("team", ids, { team: team.name });
+  const result = storeRun("team", ids, { team: team.name, joinedAt });
   if (!result) return;
   state.highlight = new Set(result.applied.map((a) => a.id));
   setTimeout(() => {
@@ -891,7 +1427,7 @@ function addPicked() {
   if (result.skipped.length) actions.push({ label: "Details", run: () => showBulkResult(ctx, "team", { team: team.name }, result) });
   toastWith(
     result.applied.length
-      ? `Added ${pluralize(result.applied.length, "student")} to ${team.name}${result.skipped.length ? ` · ${result.skipped.length} skipped` : ""}`
+      ? `Added ${pluralize(result.applied.length, "team member")} to ${team.name}${result.skipped.length ? ` · ${result.skipped.length} skipped` : ""}`
       : `No changes made${result.skipped.length ? ` · ${result.skipped.length} skipped` : ""}`,
     actions,
   );
@@ -956,7 +1492,7 @@ document.addEventListener(
         const team = teamById(target.dataset.team);
         state.teamMenu = null;
         render();
-        if (team) teamForm({ title: "Edit Team Details", submit: "Save Changes", name: team.name, description: team.description || "", id: team.id });
+        if (team) teamForm({ title: "Edit Team Details", submit: "Save Changes", name: team.name, description: team.description || "", id: team.id, color: team.color });
         return;
       }
       case "team-delete":
@@ -1084,7 +1620,24 @@ document.addEventListener(
         state.teamHistoryShown += 20;
         render();
         return;
-      // ----- Add students dialog -----
+      case "team-history-date":
+        stop();
+        if (joinPicker?.root.isConnected && joinPicker.spec.trigger === target) closeJoinPicker();
+        else openHistoryDate();
+        return;
+      case "team-history-date-clear":
+        stop();
+        Object.assign(teamHistoryFilter(), { from: "", to: "" });
+        state.teamHistoryShown = 20;
+        refreshTeamHistory("#team-history-range");
+        return;
+      case "team-history-clear":
+        stop();
+        state.teamHistoryFilter = { ...TEAM_HISTORY_BLANK };
+        state.teamHistoryShown = 20;
+        refreshTeamHistory("#team-history-search");
+        return;
+      // ----- Add Team Members dialog -----
       case "team-add-tab":
         stop();
         if (target.getAttribute("aria-selected") !== "true") showTeamAddTab(target.dataset.tab);
@@ -1106,6 +1659,11 @@ document.addEventListener(
       case "drawer-add":
         stop();
         addPicked();
+        return;
+      case "team-join-edit":
+        stop();
+        if (joinPicker?.root.isConnected) closeJoinPicker();
+        else openJoinPicker();
         return;
     }
   },
@@ -1148,7 +1706,7 @@ document.addEventListener(
       return;
     }
     if (el.name === "team-delete-mode") return syncDeleteLabel();
-    // Add students panel
+    // Add Team Members panel
     const p = state.addPanel;
     if (!p) return;
     if (el.dataset?.pick) {
@@ -1171,6 +1729,10 @@ document.addEventListener("input", (event) => {
   if (el.id === "teams-search") {
     state.teamsQuery = el.value;
     render();
+  } else if (el.id === "team-history-search") {
+    teamHistoryFilter().q = el.value;
+    state.teamHistoryShown = 20;
+    paintTeamHistory();
   } else if (el.id === "team-member-search") {
     state.teamSearch = el.value;
     render();
@@ -1182,7 +1744,7 @@ document.addEventListener("input", (event) => {
 document.addEventListener(
   "keydown",
   (event) => {
-    // Arrow keys move between the Add Students tabs.
+    // Arrow keys move between the Add Team Members tabs.
     if (event.target.matches?.(".team-add-tabs [role='tab']") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
       event.preventDefault();
       const keys = TEAM_ADD_TABS.map(([k]) => k);
@@ -1207,6 +1769,123 @@ document.addEventListener(
   },
   true,
 );
+// The calendar's own clicks and keys. Nothing reaches the page or dialog behind it while it's open.
+document.addEventListener(
+  "click",
+  (event) => {
+    if (!joinPicker) return;
+    const root = joinPicker.root;
+    if (!root.contains(event.target)) {
+      if (!joinPicker.spec.trigger.contains(event.target)) closeJoinPicker({ refocus: false });
+      return;
+    }
+    const { min, max } = joinPicker.spec;
+    const day = event.target.closest("[data-date-key]");
+    const nav = event.target.closest("[data-date-nav]");
+    const preset = event.target.closest("[data-date-preset]");
+    if (day && !day.disabled) {
+      if (joinPicker.spec.range) pickRangeDay(day.dataset.dateKey);
+      else setJoinDraft(day.dataset.dateKey, { focusDay: true });
+    } else if (nav && !nav.disabled) {
+      const step = Number(nav.dataset.dateNav);
+      joinPicker.view = new Date(joinPicker.view.getFullYear(), joinPicker.view.getMonth() + step, 1);
+      const first = dayKey(joinPicker.view);
+      const last = dayKey(new Date(joinPicker.view.getFullYear(), joinPicker.view.getMonth() + 1, 0));
+      const keep = joinPicker.spec.range ? joinPicker.start : joinPicker.draft;
+      joinPicker.focus = keep >= first && keep <= last ? keep : first < min ? min : last > max ? max : first;
+      paintJoinPicker(false);
+    } else if (preset) {
+      const r = presetRange(preset.dataset.datePreset);
+      Object.assign(joinPicker, { start: r.start < min ? min : r.start, end: r.end, hover: "", focus: r.end });
+      showMonthOf(r.end);
+      fillDateFields();
+      showJoinTextError("");
+      paintJoinPicker(false);
+    } else if (event.target.closest("[data-date-today]:not(:disabled)")) setJoinDraft(dayKey(new Date()), { focusDay: true });
+    else if (event.target.closest("[data-date-cancel]")) closeJoinPicker();
+    else if (event.target.closest("[data-date-apply]")) applyJoinPicker();
+    event.stopPropagation();
+  },
+  true,
+);
+// While picking a range's end, the band follows the pointer.
+document.addEventListener("mouseover", (event) => {
+  if (!joinPicker?.spec.range || !joinPicker.start || joinPicker.end) return;
+  const day = event.target.closest?.(".date-pop [data-date-key]:not(:disabled)");
+  if (!day || day.dataset.dateKey === joinPicker.hover) return;
+  const key = day.dataset.dateKey;
+  joinPicker.hover = key;
+  paintJoinPicker(false);
+});
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (!joinPicker || !joinPicker.root.contains(event.target)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      return closeJoinPicker();
+    }
+    if (event.target.matches(".date-pop-input")) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applyJoinPicker();
+      }
+      return;
+    }
+    const day = event.target.closest("[data-date-key]");
+    if (!day) return;
+    const moves = { ArrowLeft: [-1], ArrowRight: [1], ArrowUp: [-7], ArrowDown: [7], PageUp: [0, -1], PageDown: [0, 1] };
+    const key = day.dataset.dateKey;
+    if (event.key === "Home" || event.key === "End") {
+      const date = keyDate(key);
+      event.preventDefault();
+      return joinPickerMove(key, event.key === "Home" ? -date.getDay() : 6 - date.getDay());
+    }
+    if (moves[event.key]) {
+      event.preventDefault();
+      joinPickerMove(key, moves[event.key][0], moves[event.key][1] || 0);
+    }
+  },
+  true,
+);
+// Typing a full date moves the calendar to it.
+document.addEventListener("input", (event) => {
+  const which = event.target.dataset?.dateField;
+  if (!joinPicker || !which) return;
+  const key = parseJoinText(event.target.value);
+  const ok = key && !joinPicker.spec.validate(key);
+  if (!ok) return showJoinTextError("");
+  if (which === "single") return setJoinDraft(key, { fromTyping: true });
+  joinPicker[which] = key;
+  joinPicker.hover = "";
+  joinPicker.focus = key;
+  showMonthOf(key);
+  showJoinTextError("");
+  paintJoinPicker(false);
+});
+document.addEventListener("focusout", (event) => {
+  if (!joinPicker || !joinPicker.root.contains(event.target)) return;
+  const next = event.relatedTarget;
+  if (next && !joinPicker.root.contains(next) && !joinPicker.spec.trigger.contains(next)) closeJoinPicker({ refocus: false });
+});
+window.addEventListener("resize", () => placeJoinPicker());
+document.addEventListener("scroll", () => placeJoinPicker(), true);
+$("#modal").addEventListener("close", () => joinPicker && $("#modal").contains(joinPicker.root) && closeJoinPicker({ refocus: false }));
+// Person and Action filters.
+document.addEventListener("change", (event) => {
+  const key = event.target.dataset?.historyFilter;
+  if (!key) return;
+  teamHistoryFilter()[key] = event.target.value;
+  state.teamHistoryShown = 20;
+  refreshTeamHistory(`#${event.target.id}`);
+});
+// The swatches show the team's initials, so they follow the name as it's typed.
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "team-form-name") return;
+  const initials = teamMonogram(event.target.value.trim() || "Team");
+  document.querySelectorAll(".team-swatch-mark").forEach((el) => (el.textContent = initials));
+});
 document.addEventListener(
   "submit",
   (event) => {
@@ -1216,12 +1895,13 @@ document.addEventListener(
     const form = new FormData(event.target);
     const name = String(form.get("name") || "").trim();
     const description = String(form.get("description") || "").trim();
+    const color = String(form.get("color") || "");
     const id = event.target.dataset.team;
     try {
       let newId = id;
       dispatch((st) => {
-        if (id) st.updateTeam(id, { name, description });
-        else newId = st.createTeam(name, description);
+        if (id) st.updateTeam(id, { name, description, color });
+        else newId = st.createTeam(name, description, color);
       });
       $("#modal").close();
       state.modal = null;

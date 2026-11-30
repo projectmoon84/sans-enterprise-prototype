@@ -112,7 +112,8 @@ test("CSV export covers every column, escapes quotes and blocks spreadsheet form
     evt("1", { subjectName: '=HYPERLINK("http://evil")', actorName: 'Ada "Boss"', changes: [{ field: "team", from: null, to: "GRC, Audit" }], via: "profile", batchId: "b" }),
   ];
   const [header, row] = eventsToCsv(events).split("\n");
-  assert.equal(header.split(",").length, 9);
+  assert.equal(header.split(",").length, 10);
+  assert.match(header, /time_utc"?,"?effective_date/);
   assert.ok(row.includes(`"'=HYPERLINK(""http://evil"")"`));
   assert.ok(row.includes('"Ada ""Boss"""'));
   assert.ok(row.includes('"team: not set -> GRC, Audit"'));
@@ -142,4 +143,18 @@ test("SANS training events do not count as the record being modified", () => {
   const completed = snap.events.find((e) => e.action === "training.completed");
   const rows = store.view().users.filter((u) => u.personId === completed.subjectId);
   assert.ok(rows.every((u) => u.lastModifiedBy !== "SANS"));
+});
+
+test("History shows a 24-hour clock and marks backdated entries", async () => {
+  const { timeLabel, recordedLabel, isBackdated, effectiveNoteHtml } = await import("../src/activity.js");
+  const at = new Date(2026, 10, 23, 14, 5, 9).toISOString();
+  assert.equal(timeLabel(at), "14:05");
+  assert.equal(recordedLabel(at), "Nov 23, 2026 at 14:05:09");
+  const join = evt("j", { at, changes: [{ field: "team", from: null, to: "GRC" }] });
+  assert.equal(isBackdated(join), false, "no effective date means it took effect when recorded");
+  assert.match(effectiveNoteHtml(join), /Effective Nov 23, 2026/);
+  const backdated = { ...join, effectiveAt: "2026-10-21T12:00:00.000Z" };
+  assert.equal(isBackdated(backdated), true);
+  assert.match(effectiveNoteHtml(backdated), /Backdated<\/span>Effective Oct 21, 2026/);
+  assert.equal(effectiveNoteHtml(evt("x", { at, changes: [{ field: "status", from: "a", to: "b" }] })), "", "other changes only show it when backdated");
 });

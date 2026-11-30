@@ -239,6 +239,11 @@ Gently rounded throughout. Interactive controls (buttons, inputs, selects) are f
 - **Shadow Strategy:** none (The Float-Only Rule).
 - **Internal Padding:** 24px.
 
+### Team Colors
+- Each team has a color from a curated palette of ten (`TEAM_COLORS` in `src/store.js`): a soft tint behind dark initials, every pair above 7:1. It colors the initials mark on the team card and the Team page header.
+- A new team gets the least-used color automatically; Create Team and Edit Team Details offer the palette as radio swatches that show the team's initials. Teams saved before colors existed get one on load.
+- Color only helps tell teams apart; the team name always shows beside the mark.
+
 ### Inputs / Fields
 - **Style:** white, Control Border outline, pill radius, 40px tall; search has a leading icon.
 - **Selects and menus:** one style for every dropdown, matching the Actions menu: white panel, Hairline border, 8px radius, Menu shadow, 40px options with Wash hover.
@@ -249,8 +254,34 @@ Gently rounded throughout. Interactive controls (buttons, inputs, selects) are f
 ### Navigation
 - Control Navy sidebar, 46px items, light grey text; the active item gets Nav Active background, white text and a Signal Cyan bar on its left edge that slides to the new item when the selection changes.
 
+### Page Header
+- Title, intro and primary actions (`heading()` in `src/fidelity.js`, used by every page).
+- Sticky actions: a long list page passes `{ sticky: true }`. Once the header scrolls under the top bar, a 64px bar (56px on phones) slides down beneath it with the page title, and the header's own action buttons pin to its right. They are the same buttons, so label, style and focus order never change. Sticky table headers drop below the bar, and focus scrolling leaves room for it. The bar is a floating layer, so it carries the floating shadow.
+- In use on: Teams, Students, Portal Users, Internal Users and Activity.
+
+### Tabs
+- Panel tabs (team page; reuse for any page whose sections switch in place): folder tabs in a row, joined to the white panel beneath. Classes `.team-tiles`, `.team-tile`, `.team-panel-wrap`.
+- Selected: white, running straight into the panel with no divider, a 3px Cyan bar along its top, Ink text at 600 and a Cyan Deep icon. It never relies on color alone: the join, the bar and the weight all change.
+- Inactive: Slate 100 fill with a Control Border edge and a Hairline along the bottom where it meets the panel; lighten and darken their text on hover.
+- Each tab: icon, name and a count badge (Label type, pill), then one line of preview in Slate (13px). At phone widths only the short name and the count remain.
+- Use the tablist pattern: `role="tablist"`/`tab`/`tabpanel`, roving tabindex, Left and Right arrows plus Home and End, and a visible focus ring inside the tab.
+
 ### Dialogs
 - Light blue-grey panel (#f2f6fa), 16px corners, Dialog shadow. They open with a short rise and backdrop fade, then the header, body sections and footer stagger in quickly. Reduced-motion users get no animation.
+
+### Date Picker
+- From SANS UI, "Date picker menu", single date (Figma node 1150:6988). Used for Date Joined in the Add Team Members dialog (`.date-pop`, `openJoinPicker()` in `teams.js`).
+- A pill trigger shows "Today" or a short US date ("Nov 3, 2026"). It opens a 328px white popover: month and arrows, a typed field (mm/dd/yyyy or "Nov 3, 2026") with a Today pill, a Sunday-first grid of 40px round days, then Cancel and Apply. Nothing changes until Apply.
+- Selected day: the primary pair (Cyan fill, black text at 600). Today: Slate 50 fill with a small Cyan dot. Out-of-range days are disabled and faded.
+- Fixed to the viewport, so dialog bodies can't clip it. Opens below the trigger when it fits, otherwise above; on short screens it caps its height to the room it has and scrolls inside. It scales and fades out from the trigger (about 0.2s); reduced motion gets a fade only.
+- Keyboard: arrows move by day and week, Page Up and Page Down by month, Home and End to the week's ends, Enter picks, Escape closes the popover without closing the dialog.
+- One picker for every date field: `openDatePicker({ trigger, label, value, min, max, validate, apply })` in `teams.js`.
+- Range variant (`range: true`, Figma 1150:1926), used for a team's History Date Range: two typed fields (start – end), then Last Week, Last Month and Last Year as Cyan Deep (#007595) text links (rolling, ending today), then the grid. The ends are Cyan circles, the days between are bold on a Slate 100 band that rounds off at the week's edges; while choosing the end, a lighter band follows the pointer. One click starts a range, the next ends it (either order), a third starts again. A single day is a valid range.
+
+### History Filters
+- Team History (`team.history-filters`): Search, Action and Date Range in one row above the list, wrapping on smaller screens. Reuses the Activity page filter labels and pill fields.
+- Search finds people by name (the member an entry is about or whoever made the change), teams and wording; its placeholder says so ("Search by name, team or action"). Action lists only the kinds of change the team's History holds, with counts: Joined, Left, Moved In, Moved Out, Access Given, Access Removed, Team Created or Edited. Date Range uses the recorded day (the day the list is grouped by), opens the range picker and reads "Oct 1 – Nov 23, 2026" once set, with a clear button.
+- A live count ("Showing 3 of 9 entries") with Clear Filters sits above the list. When nothing matches, an empty state says so and offers Clear Filters.
 
 ## Do's and Don'ts
 

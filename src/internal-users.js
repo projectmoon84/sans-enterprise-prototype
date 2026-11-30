@@ -124,7 +124,7 @@ function iuWhen(iso) {
   if (!iso) return "Never signed in";
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
-  return today ? `Today at ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}` : iuDate(iso);
+  return today ? `Today at ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : iuDate(iso);
 }
 function iuPendingFor(person) {
   const days = iuDays(person.invitedAt);
@@ -190,7 +190,7 @@ function iuListView() {
         })
         .join("")
     : `<tr><td colspan="4"><div class="empty">${icon("search")}<h2>No SANS Staff Found</h2><p>Try another name or clear your filters.</p>${btn("Clear Filters", "iu-clear")}</div></td></tr>`;
-  return `${heading("Internal Users", `${iuCount(iuPeople.filter((p) => p.status !== "deactivated").length, "SANS employee")} can access this portal on behalf of customers.`, btn(icon("plus") + "Add SANS Employee", "iu-add", "primary", 'data-spec="internal-users.add-button" data-spec-label="Add SANS employee button"'))}<section class="card people-card iu-card" aria-label="Internal users list" data-spec="internal-users.table" data-spec-label="Internal users table">${toolbar}${chips}<div class="table-wrap"><table class="people-table iu-table"><colgroup><col style="width:30%"><col style="width:28%"><col style="width:24%"><col style="width:18%"></colgroup><thead><tr><th>Name</th><th>Role</th><th>Added By</th><th>Status / Last Access</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+  return `${heading("Internal Users", `${iuCount(iuPeople.filter((p) => p.status !== "deactivated").length, "SANS employee")} can access this portal on behalf of customers.`, btn(icon("plus") + "Add SANS Employee", "iu-add", "primary", 'data-spec="internal-users.add-button" data-spec-label="Add SANS employee button"'), undefined, { sticky: true })}<section class="card people-card iu-card" aria-label="Internal users list" data-spec="internal-users.table" data-spec-label="Internal users table">${toolbar}${chips}<div class="table-wrap"><table class="people-table iu-table"><colgroup><col style="width:30%"><col style="width:28%"><col style="width:24%"><col style="width:18%"></colgroup><thead><tr><th>Name</th><th>Role</th><th>Added By</th><th>Status / Last Access</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
 // ---------- Profile ----------

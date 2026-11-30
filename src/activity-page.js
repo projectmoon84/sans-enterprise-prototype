@@ -43,7 +43,7 @@ function activityBatchEntry(batch, open) {
   const id = `batch-${batch.batchId}`;
   const members = batch.events.filter((event) => event.action !== "import.completed");
   return `<li class="activity-entry activity-batch-entry${open ? " open" : ""}" data-batch-id="${esc(batch.batchId)}"><div class="activity-line"><time datetime="${esc(first.at)}">${esc(timeLabel(first.at))}</time><p class="activity-text">${batchHeadline(batch)}${via ? ` <span class="activity-via">via ${esc(via)}</span>` : ""} <span class="activity-count">${members.length} events</span></p><button type="button" class="activity-expand" data-action="activity-page-toggle" data-id="${esc(batch.batchId)}" aria-expanded="${open}" aria-controls="${esc(id)}" aria-label="${open ? "Hide" : "Show"} the ${members.length} events in this ${first.via === "csv" ? "import" : "bulk action"}">${icon("chevron")}</button></div><div class="activity-details" id="${esc(id)}"${open ? "" : " hidden"}><ul class="activity-batch-list" aria-label="Events in this ${first.via === "csv" ? "import" : "bulk action"}">${members
-    .map((event) => `<li><time datetime="${esc(event.at)}">${esc(timeLabel(event.at))}</time><span>${describeEvent(event)}</span></li>`)
+    .map((event) => `<li><time datetime="${esc(event.at)}">${esc(timeLabel(event.at))}</time><span>${describeEvent(event)}${effectiveNoteHtml(event)}</span></li>`)
     .join("")}</ul></div></li>`;
 }
 
@@ -71,7 +71,7 @@ function activityPageView() {
     "",
     matching.length ? "" : "disabled",
   );
-  return `${heading("Activity", "Everything that has changed across your organization.", exportButton)}
+  return `${heading("Activity", "Everything that has changed across your organization.", exportButton, undefined, { sticky: true })}
   <section class="card activity-page" aria-label="Activity Log">
     <form class="activity-filters" id="activity-filters" role="search" aria-label="Filter activity" onsubmit="return false">
       <div class="field"><label for="activity-person">Person</label><select id="activity-person" data-activity-filter="personId">${activityOptions(people.map((p) => [p.id, p.name]), filters.personId, "Everyone")}</select></div>
