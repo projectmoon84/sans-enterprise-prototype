@@ -6153,7 +6153,28 @@ tbody td {
 .choice-list { display: grid; gap: 8px; margin: 10px 0 14px; }
 .choice { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #dce6f1; border-radius: 10px; font-size: 14px; }
 .choice:has(input:checked) { border-color: #009fbd; background: #f5fcfd; }
-.choice select { margin-left: auto; border: 1px solid #c5d4e8; border-radius: 8px; padding: 5px 8px; font-size: 13px; max-width: 55%; }
+.choice-text { display: grid; gap: 2px; }
+.choice-text small { font-size: 13px; color: #45556c; font-weight: 400; }
+/* The destination select uses the standard pill dropdown; it sits inside a .choice row, so restate it here. */
+.choice select {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-left: auto;
+  min-width: 200px;
+  max-width: 60%;
+  min-height: 40px;
+  padding: 9px 40px 9px 16px;
+  border: 1px solid #c5d4e8;
+  border-radius: 24px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 12 12'%3E%3Cpath d='m3 4 3 4 3-4' fill='%2331445f'/%3E%3C/svg%3E") no-repeat right 16px center / 12px;
+  box-shadow: none;
+  color: #31445f;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.team-delete-history { margin: 0 0 16px; }
 #team-form textarea { width: 100%; border: 1px solid var(--field-border); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
 #team-form textarea:focus { border-color: var(--field-focus); }
 
@@ -6701,15 +6722,44 @@ aside.sidebar {
   }
 }
 
-/* Type-to-confirm prompts: the sentence is regular weight, only the word to type is bold. */
+/* Type-to-confirm prompts: the sentence is regular weight, only the name to type is bold. */
 label.type-confirm-label {
   font-weight: 400;
 }
 label.type-confirm-label strong {
   font-weight: 700;
 }
+/* The field follows the standard pill input in every dialog. It shows a red outline until the typed text matches
+   (case doesn't matter), then a green outline and a tick. */
 input.type-confirm-input {
-  text-transform: uppercase;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 40px 9px 16px;
+  border: 1px solid #a02c33;
+  border-radius: 24px;
+  font-size: 14px;
+  background: #fff no-repeat right 14px center / 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+/* #modal lifts these over the shared input focus rule, which would turn the border cyan. Focus thickens the
+   outline to 2px and adds a soft halo in the same hue. */
+#modal input.type-confirm-input:focus,
+#modal input.type-confirm-input:focus-visible {
+  outline: none;
+  border-color: #a02c33;
+  box-shadow: 0 0 0 1px #a02c33, 0 0 0 4px #fdecec;
+}
+#modal input.type-confirm-input.is-match {
+  border-color: #00824a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7' fill='none' stroke='%2300824a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#modal input.type-confirm-input.is-match:focus,
+#modal input.type-confirm-input.is-match:focus-visible {
+  border-color: #00824a;
+  box-shadow: 0 0 0 1px #00824a, 0 0 0 4px #effcf4;
+}
+@media (prefers-reduced-motion: reduce) {
+  input.type-confirm-input { transition: none; }
 }
 
 /* Newly added rows: a light blue tint while you stay on the list, and a one-time slide-in. */
@@ -15485,12 +15535,13 @@ function openRemoveDialog(rowIds) {
   options.push({ kind: "deletePermanently", label: "Permanently delete all data associated with this user", allowed: full, danger: true, note: "Deletes the person, their training records and certifications. In the activity log their name is replaced with “Deleted user”. This cannot be undone." });
   state.modal = "remove-person";
   state.removeRows = rowIds;
+  state.removeConfirmPhrase = many ? `${people.length} people` : people[0].name;
   openModal(
     `Remove ${who}?`,
     "Choose what to remove.",
     `<form id="remove-form" data-spec="people.remove-dialog" data-spec-label="Remove dialog"><fieldset class="remove-options"><legend class="sr-only">What to Remove</legend>${options
       .map((o, i) => `<label class="remove-option${o.danger ? " danger" : ""}${o.allowed ? "" : " disabled"}"><input type="radio" name="removal" value="${o.kind}" ${o.allowed ? "" : "disabled"} ${i === 0 && o.allowed ? "" : ""}><span><strong>${esc(o.label)}</strong><small>${esc(o.allowed ? o.note : "Only Admins can do this.")}</small></span></label>`)
-      .join("")}</fieldset><div class="field remove-confirm" hidden><label for="remove-confirm-text" class="type-confirm-label">Type <strong>“DELETE”</strong> to confirm</label><input id="remove-confirm-text" class="type-confirm-input" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="remove-confirm-hint"><p class="hint" id="remove-confirm-hint">This permanently erases ${esc(many ? "these people" : people[0].name)}.</p></div></form>`,
+      .join("")}</fieldset><div class="remove-confirm" hidden>${typeConfirmField("remove-confirm-text", state.removeConfirmPhrase, `This permanently erases ${esc(many ? "these people" : people[0].name)}.`)}</div></form>`,
     `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn("Remove", "remove-confirm", "danger", "disabled id=\"remove-confirm-button\"")}</div>`,
     "",
     true,
@@ -15501,20 +15552,35 @@ function removeFormState() {
   const form = $("#remove-form");
   if (!form) return null;
   const kind = form.querySelector("input[name=removal]:checked")?.value || "";
-  const typed = $("#remove-confirm-text")?.value.trim() === "DELETE";
+  const typed = typeConfirmMatches("remove-confirm-text", state.removeConfirmPhrase);
   return { kind, ready: Boolean(kind) && (kind !== "deletePermanently" || typed) };
 }
-// Type-to-confirm words are always capitals: force what the user types to upper case, keeping the caret in place.
+// Type-to-confirm, the one pattern for permanent or high-impact actions: the user types the name of what
+// they are acting on (a team or person name), or for several at once the count ("3 people"). Matching ignores
+// case, extra spaces and curly apostrophes, so only the words have to be right.
+function typeConfirmField(id, phrase, hint) {
+  return `<div class="field type-confirm"><label for="${id}" class="type-confirm-label">Type <strong>${esc(phrase)}</strong> to confirm</label><input id="${id}" class="type-confirm-input" data-phrase="${esc(phrase)}" aria-invalid="true" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="${id}-hint ${id}-status"><p class="hint" id="${id}-hint">${hint}</p><p class="sr-only" id="${id}-status" aria-live="polite"></p></div>`;
+}
+function typeConfirmNormalize(text) {
+  return String(text || "").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function typeConfirmMatches(id, phrase) {
+  const typed = typeConfirmNormalize($(`#${id}`)?.value);
+  return Boolean(typed) && typed === typeConfirmNormalize(phrase);
+}
+// Live feedback: the field keeps a red outline until what's typed matches (any case), then turns green with a tick.
+// Runs in the capture phase so the state is set before each dialog's own input handler enables its button.
 document.addEventListener(
   "input",
   (event) => {
     const el = event.target;
     if (!el.classList?.contains("type-confirm-input")) return;
-    const upper = el.value.toUpperCase();
-    if (upper === el.value) return;
-    const [start, end] = [el.selectionStart, el.selectionEnd];
-    el.value = upper;
-    el.setSelectionRange(start, end);
+    const match = typeConfirmMatches(el.id, el.dataset.phrase);
+    if (el.classList.contains("is-match") === match) return;
+    el.classList.toggle("is-match", match);
+    el.setAttribute("aria-invalid", String(!match));
+    const status = document.getElementById(`${el.id}-status`);
+    if (status) status.textContent = match ? "Matches." : "Doesn’t match yet.";
   },
   true,
 );
@@ -16743,37 +16809,29 @@ function openDeleteTeam(id) {
   state.deleteTeamId = id;
   const members = s.members.length;
   const move = members
-    ? `<p>${pluralize(members, "team member is", "team members are")} in this team. Choose where ${members === 1 ? "they go" : "they go"}:</p><div class="choice-list" role="radiogroup" aria-label="Where Members Go">${
+    ? `<p>${pluralize(members, "team member is", "team members are")} in this team. Choose where they go.</p><div class="choice-list" role="radiogroup" aria-label="Where Team Members Go">${
         others.length
-          ? `<label class="choice"><input type="radio" name="team-delete-mode" value="move" checked><span>Move Them To</span><select id="team-delete-target" aria-label="Team to Move Them To">${others.map((name) => `<option>${esc(name)}</option>`).join("")}</select></label>`
+          ? `<label class="choice"><input type="radio" name="team-delete-mode" value="move" checked><span class="choice-text">Move Them To</span><select id="team-delete-target" aria-label="Team to Move Them To">${others.map((name) => `<option>${esc(name)}</option>`).join("")}</select></label>`
           : ""
-      }<label class="choice"><input type="radio" name="team-delete-mode" value="clear" ${others.length ? "" : "checked"}><span>Leave them with no team</span></label></div>`
-    : `<p>${esc(team.name)} has no members.</p>`;
-  const names = s.access.map((p) => esc(p.name));
-  const access = names.length
-    ? `<p class="bulk-line">${names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} others` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} will lose access to this team.</p>`
-    : "";
+      }<label class="choice"><input type="radio" name="team-delete-mode" value="clear" ${others.length ? "" : "checked"}><span class="choice-text">Leave Them With No Team<small>You can add them to a team later.</small></span></label></div>`
+    : `<p>${esc(team.name)} has no team members.</p>`;
   openModal(
     `Remove ${esc(team.name)}?`,
     "",
-    `<div data-spec="teams.delete-dialog" data-spec-label="Remove team dialog">${move}${access}<p class="hint">Its history stays in the activity log. Reports already run keep the team's name.</p></div>`,
-    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn(members ? `Move ${members} and remove` : "Remove Team", "team-delete-confirm", "danger", 'id="team-delete-confirm"')}</div>`,
+    `<div data-spec="teams.delete-dialog" data-spec-label="Remove team dialog">${move}<p class="hint team-delete-history">The team’s history stays in the activity log.</p>${typeConfirmField("team-delete-name", team.name, "Removing a team can’t be undone.")}</div>`,
+    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn("Remove Team", "team-delete-confirm", "danger", 'id="team-delete-confirm" disabled')}</div>`,
     "",
     true,
   );
 }
-function syncDeleteLabel() {
+function syncDeleteConfirm() {
   const button = $("#team-delete-confirm");
   const team = teamById(state.deleteTeamId);
-  if (!button || !team) return;
-  const members = teamMembers(team).length;
-  if (!members) return;
-  const mode = document.querySelector("input[name=team-delete-mode]:checked")?.value;
-  button.textContent = mode === "move" ? `Move ${members} and remove` : "Remove Team";
+  if (button && team) button.disabled = !typeConfirmMatches("team-delete-name", team.name);
 }
 function confirmDeleteTeam() {
   const team = teamById(state.deleteTeamId);
-  if (!team) return;
+  if (!team || !typeConfirmMatches("team-delete-name", team.name)) return;
   const members = teamMembers(team);
   const mode = document.querySelector("input[name=team-delete-mode]:checked")?.value;
   const target = $("#team-delete-target")?.value;
@@ -16804,13 +16862,22 @@ function openBulkDeleteTeams() {
   openModal(
     deletable.length ? `Remove ${pluralize(deletable.length, "empty team")}?` : "These teams have members",
     "",
-    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then remove it.</li>`).join("")}</ul></div>` : ""}`,
-    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Remove ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger") : ""}</div>`,
+    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${deletable.length ? typeConfirmField("teams-bulk-delete-name", bulkTeamsPhrase(deletable), "Removing a team can’t be undone.") : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then remove it.</li>`).join("")}</ul></div>` : ""}`,
+    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Remove ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger", 'id="teams-bulk-delete-confirm" disabled') : ""}</div>`,
     "",
     true,
   );
 }
+// One team: type its name. Several: type the count, as in "3 teams".
+function bulkTeamsPhrase(teams) {
+  return teams.length === 1 ? teams[0].name : pluralize(teams.length, "team");
+}
+function bulkTeamsConfirmed() {
+  const teams = (state.bulkDeleteIds || []).map(teamById).filter(Boolean);
+  return teams.length > 0 && typeConfirmMatches("teams-bulk-delete-name", bulkTeamsPhrase(teams));
+}
 function confirmBulkDeleteTeams() {
+  if (!bulkTeamsConfirmed()) return;
   const ids = state.bulkDeleteIds || [];
   try {
     dispatch((st) => ids.forEach((id) => st.deleteTeam(id)));
@@ -17709,7 +17776,6 @@ document.addEventListener(
       $("#teams-sort")?.focus();
       return;
     }
-    if (el.name === "team-delete-mode") return syncDeleteLabel();
     // Add Team Members panel
     const p = state.addPanel;
     if (!p) return;
@@ -17730,7 +17796,12 @@ document.addEventListener(
 );
 document.addEventListener("input", (event) => {
   const el = event.target;
-  if (el.id === "teams-search") {
+  if (el.id === "team-delete-name") {
+    syncDeleteConfirm();
+  } else if (el.id === "teams-bulk-delete-name") {
+    const button = $("#teams-bulk-delete-confirm");
+    if (button) button.disabled = !bulkTeamsConfirmed();
+  } else if (el.id === "teams-search") {
     state.teamsQuery = el.value;
     render();
   } else if (el.id === "team-history-search") {
@@ -18517,7 +18588,6 @@ function iuCloseModal() {
 }
 
 // ---------- Deactivate ----------
-var IU_CONFIRM_WORD = "DEACTIVATE";
 function iuDeactivateForm() {
   const p = iuPerson(state.iuId);
   if (!p) return;
@@ -18525,7 +18595,7 @@ function iuDeactivateForm() {
   openModal(
     `Deactivate ${esc(p.name)}?`,
     "",
-    `<form id="iu-deactivate-form" novalidate><p>Access stops straight away across ${esc(iuOrgTotal(p).toLowerCase())}. The record stays, so everything ${esc(p.name.split(" ")[0])} has done keeps their name. You can reactivate them later.</p>${iuReasonField("iu-deactivate-reason", "Reason for Deactivating", "For example, left SANS on Nov 7")}<div class="field"><label for="iu-confirm-input" class="type-confirm-label">Type <strong>“${IU_CONFIRM_WORD}”</strong> to confirm</label><input id="iu-confirm-input" class="type-confirm-input" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="iu-confirm-hint"><p class="hint" id="iu-confirm-hint">This stops ${esc(p.name)} signing in to the portal.</p></div></form>`,
+    `<form id="iu-deactivate-form" novalidate><p>Access stops straight away across ${esc(iuOrgTotal(p).toLowerCase())}. The record stays, so everything ${esc(p.name.split(" ")[0])} has done keeps their name. You can reactivate them later.</p>${iuReasonField("iu-deactivate-reason", "Reason for Deactivating", "For example, left SANS on Nov 7")}${typeConfirmField("iu-confirm-input", p.name, `This stops ${esc(p.name)} signing in to the portal.`)}</form>`,
     `<div class="actions">${btn("Cancel", "close-modal", "text")}<button class="button danger" type="submit" form="iu-deactivate-form" id="iu-confirm-button" disabled>Deactivate</button></div>`,
     "",
     true,
@@ -18540,7 +18610,7 @@ function iuReason(id) {
   return ($(`#${id}`)?.value || "").trim();
 }
 function iuConfirmMatches() {
-  return ($("#iu-confirm-input")?.value || "").trim().toUpperCase() === IU_CONFIRM_WORD;
+  return typeConfirmMatches("iu-confirm-input", iuPerson(state.iuId)?.name);
 }
 
 // ---------- Events ----------

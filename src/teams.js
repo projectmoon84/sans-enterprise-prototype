@@ -739,37 +739,29 @@ function openDeleteTeam(id) {
   state.deleteTeamId = id;
   const members = s.members.length;
   const move = members
-    ? `<p>${pluralize(members, "team member is", "team members are")} in this team. Choose where ${members === 1 ? "they go" : "they go"}:</p><div class="choice-list" role="radiogroup" aria-label="Where Members Go">${
+    ? `<p>${pluralize(members, "team member is", "team members are")} in this team. Choose where they go.</p><div class="choice-list" role="radiogroup" aria-label="Where Team Members Go">${
         others.length
-          ? `<label class="choice"><input type="radio" name="team-delete-mode" value="move" checked><span>Move Them To</span><select id="team-delete-target" aria-label="Team to Move Them To">${others.map((name) => `<option>${esc(name)}</option>`).join("")}</select></label>`
+          ? `<label class="choice"><input type="radio" name="team-delete-mode" value="move" checked><span class="choice-text">Move Them To</span><select id="team-delete-target" aria-label="Team to Move Them To">${others.map((name) => `<option>${esc(name)}</option>`).join("")}</select></label>`
           : ""
-      }<label class="choice"><input type="radio" name="team-delete-mode" value="clear" ${others.length ? "" : "checked"}><span>Leave them with no team</span></label></div>`
-    : `<p>${esc(team.name)} has no members.</p>`;
-  const names = s.access.map((p) => esc(p.name));
-  const access = names.length
-    ? `<p class="bulk-line">${names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} others` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} will lose access to this team.</p>`
-    : "";
+      }<label class="choice"><input type="radio" name="team-delete-mode" value="clear" ${others.length ? "" : "checked"}><span class="choice-text">Leave Them With No Team<small>You can add them to a team later.</small></span></label></div>`
+    : `<p>${esc(team.name)} has no team members.</p>`;
   openModal(
     `Remove ${esc(team.name)}?`,
     "",
-    `<div data-spec="teams.delete-dialog" data-spec-label="Remove team dialog">${move}${access}<p class="hint">Its history stays in the activity log. Reports already run keep the team's name.</p></div>`,
-    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn(members ? `Move ${members} and remove` : "Remove Team", "team-delete-confirm", "danger", 'id="team-delete-confirm"')}</div>`,
+    `<div data-spec="teams.delete-dialog" data-spec-label="Remove team dialog">${move}<p class="hint team-delete-history">The team’s history stays in the activity log.</p>${typeConfirmField("team-delete-name", team.name, "Removing a team can’t be undone.")}</div>`,
+    `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn("Remove Team", "team-delete-confirm", "danger", 'id="team-delete-confirm" disabled')}</div>`,
     "",
     true,
   );
 }
-function syncDeleteLabel() {
+function syncDeleteConfirm() {
   const button = $("#team-delete-confirm");
   const team = teamById(state.deleteTeamId);
-  if (!button || !team) return;
-  const members = teamMembers(team).length;
-  if (!members) return;
-  const mode = document.querySelector("input[name=team-delete-mode]:checked")?.value;
-  button.textContent = mode === "move" ? `Move ${members} and remove` : "Remove Team";
+  if (button && team) button.disabled = !typeConfirmMatches("team-delete-name", team.name);
 }
 function confirmDeleteTeam() {
   const team = teamById(state.deleteTeamId);
-  if (!team) return;
+  if (!team || !typeConfirmMatches("team-delete-name", team.name)) return;
   const members = teamMembers(team);
   const mode = document.querySelector("input[name=team-delete-mode]:checked")?.value;
   const target = $("#team-delete-target")?.value;
@@ -800,13 +792,22 @@ function openBulkDeleteTeams() {
   openModal(
     deletable.length ? `Remove ${pluralize(deletable.length, "empty team")}?` : "These teams have members",
     "",
-    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then remove it.</li>`).join("")}</ul></div>` : ""}`,
-    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Remove ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger") : ""}</div>`,
+    `${deletable.length ? `<p class="bulk-line">${deletable.map((t) => esc(t.name)).join(", ")}</p>` : ""}${deletable.some((t) => t.access.length) ? `<p class="bulk-line">Portal users with access to ${deletable.length === 1 ? "it" : "them"} will lose that access.</p>` : ""}${deletable.length ? typeConfirmField("teams-bulk-delete-name", bulkTeamsPhrase(deletable), "Removing a team can’t be undone.") : ""}${kept.length ? `<div class="bulk-skipped"><p><strong>${pluralize(kept.length, "team")} will be kept</strong></p><ul>${kept.map((t) => `<li><strong>${esc(t.name)}</strong>: ${pluralize(t.members.length, "member")}. Open the team to move them, then remove it.</li>`).join("")}</ul></div>` : ""}`,
+    `<div class="actions">${btn(deletable.length ? "Cancel" : "Close", "close-modal", deletable.length ? "text" : "primary")}${deletable.length ? btn(`Remove ${pluralize(deletable.length, "team")}`, "teams-bulk-delete-confirm", "danger", 'id="teams-bulk-delete-confirm" disabled') : ""}</div>`,
     "",
     true,
   );
 }
+// One team: type its name. Several: type the count, as in "3 teams".
+function bulkTeamsPhrase(teams) {
+  return teams.length === 1 ? teams[0].name : pluralize(teams.length, "team");
+}
+function bulkTeamsConfirmed() {
+  const teams = (state.bulkDeleteIds || []).map(teamById).filter(Boolean);
+  return teams.length > 0 && typeConfirmMatches("teams-bulk-delete-name", bulkTeamsPhrase(teams));
+}
 function confirmBulkDeleteTeams() {
+  if (!bulkTeamsConfirmed()) return;
   const ids = state.bulkDeleteIds || [];
   try {
     dispatch((st) => ids.forEach((id) => st.deleteTeam(id)));
@@ -1705,7 +1706,6 @@ document.addEventListener(
       $("#teams-sort")?.focus();
       return;
     }
-    if (el.name === "team-delete-mode") return syncDeleteLabel();
     // Add Team Members panel
     const p = state.addPanel;
     if (!p) return;
@@ -1726,7 +1726,12 @@ document.addEventListener(
 );
 document.addEventListener("input", (event) => {
   const el = event.target;
-  if (el.id === "teams-search") {
+  if (el.id === "team-delete-name") {
+    syncDeleteConfirm();
+  } else if (el.id === "teams-bulk-delete-name") {
+    const button = $("#teams-bulk-delete-confirm");
+    if (button) button.disabled = !bulkTeamsConfirmed();
+  } else if (el.id === "teams-search") {
     state.teamsQuery = el.value;
     render();
   } else if (el.id === "team-history-search") {

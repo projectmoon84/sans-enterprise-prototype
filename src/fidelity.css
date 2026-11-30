@@ -4635,7 +4635,28 @@ tbody td {
 .choice-list { display: grid; gap: 8px; margin: 10px 0 14px; }
 .choice { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #dce6f1; border-radius: 10px; font-size: 14px; }
 .choice:has(input:checked) { border-color: #009fbd; background: #f5fcfd; }
-.choice select { margin-left: auto; border: 1px solid #c5d4e8; border-radius: 8px; padding: 5px 8px; font-size: 13px; max-width: 55%; }
+.choice-text { display: grid; gap: 2px; }
+.choice-text small { font-size: 13px; color: #45556c; font-weight: 400; }
+/* The destination select uses the standard pill dropdown; it sits inside a .choice row, so restate it here. */
+.choice select {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-left: auto;
+  min-width: 200px;
+  max-width: 60%;
+  min-height: 40px;
+  padding: 9px 40px 9px 16px;
+  border: 1px solid #c5d4e8;
+  border-radius: 24px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 12 12'%3E%3Cpath d='m3 4 3 4 3-4' fill='%2331445f'/%3E%3C/svg%3E") no-repeat right 16px center / 12px;
+  box-shadow: none;
+  color: #31445f;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.team-delete-history { margin: 0 0 16px; }
 #team-form textarea { width: 100%; border: 1px solid var(--field-border); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
 #team-form textarea:focus { border-color: var(--field-focus); }
 
@@ -5183,15 +5204,44 @@ aside.sidebar {
   }
 }
 
-/* Type-to-confirm prompts: the sentence is regular weight, only the word to type is bold. */
+/* Type-to-confirm prompts: the sentence is regular weight, only the name to type is bold. */
 label.type-confirm-label {
   font-weight: 400;
 }
 label.type-confirm-label strong {
   font-weight: 700;
 }
+/* The field follows the standard pill input in every dialog. It shows a red outline until the typed text matches
+   (case doesn't matter), then a green outline and a tick. */
 input.type-confirm-input {
-  text-transform: uppercase;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 40px 9px 16px;
+  border: 1px solid #a02c33;
+  border-radius: 24px;
+  font-size: 14px;
+  background: #fff no-repeat right 14px center / 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+/* #modal lifts these over the shared input focus rule, which would turn the border cyan. Focus thickens the
+   outline to 2px and adds a soft halo in the same hue. */
+#modal input.type-confirm-input:focus,
+#modal input.type-confirm-input:focus-visible {
+  outline: none;
+  border-color: #a02c33;
+  box-shadow: 0 0 0 1px #a02c33, 0 0 0 4px #fdecec;
+}
+#modal input.type-confirm-input.is-match {
+  border-color: #00824a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7' fill='none' stroke='%2300824a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#modal input.type-confirm-input.is-match:focus,
+#modal input.type-confirm-input.is-match:focus-visible {
+  border-color: #00824a;
+  box-shadow: 0 0 0 1px #00824a, 0 0 0 4px #effcf4;
+}
+@media (prefers-reduced-motion: reduce) {
+  input.type-confirm-input { transition: none; }
 }
 
 /* Newly added rows: a light blue tint while you stay on the list, and a one-time slide-in. */

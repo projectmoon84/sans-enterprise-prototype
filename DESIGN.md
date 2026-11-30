@@ -269,6 +269,16 @@ Gently rounded throughout. Interactive controls (buttons, inputs, selects) are f
 ### Dialogs
 - Light blue-grey panel (#f2f6fa), 16px corners, Dialog shadow. They open with a short rise and backdrop fade, then the header, body sections and footer stagger in quickly. Reduced-motion users get no animation.
 
+### Type-to-Confirm
+- One pattern for every permanent or high-impact action: Remove Team, removing several empty teams, permanently deleting a person, and deactivating a SANS employee.
+- The user types the **name** of what they are acting on ("Type **Application Security** to confirm"). For several at once they type the count ("Type **3 people** to confirm"). Never a fixed word such as DELETE.
+- Matching ignores case, extra spaces and curly apostrophes. Live feedback: the field has a red outline (Danger text, #a02c33) until what's typed matches, then a green outline (Success text, #00824a) and a tick; focus thickens the outline in the same hue. `aria-invalid` and a polite status line carry the same state for screen readers. The danger button stays disabled until it matches.
+- A one-line hint under the field says what can't be undone. Shared helpers: `typeConfirmField()` and `typeConfirmMatches()` in `src/bulk-ui.js`.
+
+### Remove Team Dialog
+- Kept light: the title "Remove {Team}?", then, when the team has members, "N team members are in this team. Choose where they go." with two radio cards: Move Them To (a pill dropdown of the other teams) and Leave Them With No Team ("You can add them to a team later."). Then "The team's history stays in the activity log.", the type-to-confirm field, and Cancel plus Remove Team.
+- It doesn't list the portal users who lose access; the success toast reports that.
+
 ### Date Picker
 - From SANS UI, "Date picker menu", single date (Figma node 1150:6988). Used for Date Joined in the Add Team Members dialog (`.date-pop`, `openJoinPicker()` in `teams.js`).
 - A pill trigger shows "Today" or a short US date ("Nov 3, 2026"). It opens a 328px white popover: month and arrows, a typed field (mm/dd/yyyy or "Nov 3, 2026") with a Today pill, a Sunday-first grid of 40px round days, then Cancel and Apply. Nothing changes until Apply.

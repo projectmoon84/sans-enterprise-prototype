@@ -591,7 +591,6 @@ function iuCloseModal() {
 }
 
 // ---------- Deactivate ----------
-var IU_CONFIRM_WORD = "DEACTIVATE";
 function iuDeactivateForm() {
   const p = iuPerson(state.iuId);
   if (!p) return;
@@ -599,7 +598,7 @@ function iuDeactivateForm() {
   openModal(
     `Deactivate ${esc(p.name)}?`,
     "",
-    `<form id="iu-deactivate-form" novalidate><p>Access stops straight away across ${esc(iuOrgTotal(p).toLowerCase())}. The record stays, so everything ${esc(p.name.split(" ")[0])} has done keeps their name. You can reactivate them later.</p>${iuReasonField("iu-deactivate-reason", "Reason for Deactivating", "For example, left SANS on Nov 7")}<div class="field"><label for="iu-confirm-input" class="type-confirm-label">Type <strong>“${IU_CONFIRM_WORD}”</strong> to confirm</label><input id="iu-confirm-input" class="type-confirm-input" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="iu-confirm-hint"><p class="hint" id="iu-confirm-hint">This stops ${esc(p.name)} signing in to the portal.</p></div></form>`,
+    `<form id="iu-deactivate-form" novalidate><p>Access stops straight away across ${esc(iuOrgTotal(p).toLowerCase())}. The record stays, so everything ${esc(p.name.split(" ")[0])} has done keeps their name. You can reactivate them later.</p>${iuReasonField("iu-deactivate-reason", "Reason for Deactivating", "For example, left SANS on Nov 7")}${typeConfirmField("iu-confirm-input", p.name, `This stops ${esc(p.name)} signing in to the portal.`)}</form>`,
     `<div class="actions">${btn("Cancel", "close-modal", "text")}<button class="button danger" type="submit" form="iu-deactivate-form" id="iu-confirm-button" disabled>Deactivate</button></div>`,
     "",
     true,
@@ -614,7 +613,7 @@ function iuReason(id) {
   return ($(`#${id}`)?.value || "").trim();
 }
 function iuConfirmMatches() {
-  return ($("#iu-confirm-input")?.value || "").trim().toUpperCase() === IU_CONFIRM_WORD;
+  return typeConfirmMatches("iu-confirm-input", iuPerson(state.iuId)?.name);
 }
 
 // ---------- Events ----------

@@ -790,12 +790,13 @@ function openRemoveDialog(rowIds) {
   options.push({ kind: "deletePermanently", label: "Permanently delete all data associated with this user", allowed: full, danger: true, note: "Deletes the person, their training records and certifications. In the activity log their name is replaced with “Deleted user”. This cannot be undone." });
   state.modal = "remove-person";
   state.removeRows = rowIds;
+  state.removeConfirmPhrase = many ? `${people.length} people` : people[0].name;
   openModal(
     `Remove ${who}?`,
     "Choose what to remove.",
     `<form id="remove-form" data-spec="people.remove-dialog" data-spec-label="Remove dialog"><fieldset class="remove-options"><legend class="sr-only">What to Remove</legend>${options
       .map((o, i) => `<label class="remove-option${o.danger ? " danger" : ""}${o.allowed ? "" : " disabled"}"><input type="radio" name="removal" value="${o.kind}" ${o.allowed ? "" : "disabled"} ${i === 0 && o.allowed ? "" : ""}><span><strong>${esc(o.label)}</strong><small>${esc(o.allowed ? o.note : "Only Admins can do this.")}</small></span></label>`)
-      .join("")}</fieldset><div class="field remove-confirm" hidden><label for="remove-confirm-text" class="type-confirm-label">Type <strong>“DELETE”</strong> to confirm</label><input id="remove-confirm-text" class="type-confirm-input" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="remove-confirm-hint"><p class="hint" id="remove-confirm-hint">This permanently erases ${esc(many ? "these people" : people[0].name)}.</p></div></form>`,
+      .join("")}</fieldset><div class="remove-confirm" hidden>${typeConfirmField("remove-confirm-text", state.removeConfirmPhrase, `This permanently erases ${esc(many ? "these people" : people[0].name)}.`)}</div></form>`,
     `<div class="actions">${btn("Cancel", "close-modal", "text")}${btn("Remove", "remove-confirm", "danger", "disabled id=\"remove-confirm-button\"")}</div>`,
     "",
     true,
@@ -806,20 +807,35 @@ function removeFormState() {
   const form = $("#remove-form");
   if (!form) return null;
   const kind = form.querySelector("input[name=removal]:checked")?.value || "";
-  const typed = $("#remove-confirm-text")?.value.trim() === "DELETE";
+  const typed = typeConfirmMatches("remove-confirm-text", state.removeConfirmPhrase);
   return { kind, ready: Boolean(kind) && (kind !== "deletePermanently" || typed) };
 }
-// Type-to-confirm words are always capitals: force what the user types to upper case, keeping the caret in place.
+// Type-to-confirm, the one pattern for permanent or high-impact actions: the user types the name of what
+// they are acting on (a team or person name), or for several at once the count ("3 people"). Matching ignores
+// case, extra spaces and curly apostrophes, so only the words have to be right.
+function typeConfirmField(id, phrase, hint) {
+  return `<div class="field type-confirm"><label for="${id}" class="type-confirm-label">Type <strong>${esc(phrase)}</strong> to confirm</label><input id="${id}" class="type-confirm-input" data-phrase="${esc(phrase)}" aria-invalid="true" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="${id}-hint ${id}-status"><p class="hint" id="${id}-hint">${hint}</p><p class="sr-only" id="${id}-status" aria-live="polite"></p></div>`;
+}
+function typeConfirmNormalize(text) {
+  return String(text || "").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function typeConfirmMatches(id, phrase) {
+  const typed = typeConfirmNormalize($(`#${id}`)?.value);
+  return Boolean(typed) && typed === typeConfirmNormalize(phrase);
+}
+// Live feedback: the field keeps a red outline until what's typed matches (any case), then turns green with a tick.
+// Runs in the capture phase so the state is set before each dialog's own input handler enables its button.
 document.addEventListener(
   "input",
   (event) => {
     const el = event.target;
     if (!el.classList?.contains("type-confirm-input")) return;
-    const upper = el.value.toUpperCase();
-    if (upper === el.value) return;
-    const [start, end] = [el.selectionStart, el.selectionEnd];
-    el.value = upper;
-    el.setSelectionRange(start, end);
+    const match = typeConfirmMatches(el.id, el.dataset.phrase);
+    if (el.classList.contains("is-match") === match) return;
+    el.classList.toggle("is-match", match);
+    el.setAttribute("aria-invalid", String(!match));
+    const status = document.getElementById(`${el.id}-status`);
+    if (status) status.textContent = match ? "Matches." : "Doesn’t match yet.";
   },
   true,
 );
