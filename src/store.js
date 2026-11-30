@@ -255,7 +255,92 @@ function makeDirectories(source = {}) {
     createdAt: "2026-10-15T09:00:00.000Z",
     createdBy: "system",
   }));
+  ensureTeamColors({ teams });
   return { vouchers, adminGroups, teams };
+}
+
+// When each student joined their current team (teamJoinedAt). Any command that puts a student in a team,
+// or moves them, gets today's date unless it set one itself (a backdated join); leaving a team clears it.
+// This runs after every command, so no path that changes a team can miss it.
+function syncTeamJoins(before, next, at = isoNow()) {
+  const previous = new Map(before.people.map((person) => [person.id, person.student]));
+  for (const person of next.people) {
+    const student = person.student;
+    if (!student) continue;
+    if (!student.teamId) {
+      delete student.teamJoinedAt;
+      continue;
+    }
+    const old = previous.get(person.id);
+    const moved = !old || old.teamId !== student.teamId;
+    // A command that chose the date (a backdated join) marks it; the mark is only for this step.
+    const setHere = Boolean(student.teamJoinedSet);
+    delete student.teamJoinedSet;
+    if ((moved && !setHere) || !student.teamJoinedAt) student.teamJoinedAt = at;
+  }
+}
+// Every History record carries two times (ticket 7): `at`, when it was recorded, and `effectiveAt`,
+// when the change took effect. They differ only when a student was put in a team with a backdated
+// Date Joined; then the event takes the student's teamJoinedAt.
+function stampEffective(before, next) {
+  const known = new Set(before.events.map((event) => event.id));
+  for (const event of next.events) {
+    if (known.has(event.id) || event.effectiveAt) continue;
+    event.effectiveAt = joinEffectiveAt(next, event) || event.at;
+  }
+}
+function joinEffectiveAt(data, event) {
+  const change = event.subjectId && event.changes?.find((item) => item.field === "team" && item.to);
+  if (!change) return null;
+  const student = data.people.find((person) => person.id === event.subjectId)?.student;
+  const team = student?.teamId && data.teams.find((item) => item.id === student.teamId);
+  return team?.name === change.to ? student.teamJoinedAt || null : null;
+}
+// Records saved before effective dates existed took effect when they were recorded.
+function ensureEffective(data) {
+  for (const event of data.events || []) if (!event.effectiveAt) event.effectiveAt = event.at;
+}
+// Members saved before join dates existed: the last time History shows them joining that team,
+// or else when the team (or the person, if later) was created.
+function ensureTeamJoins(data) {
+  for (const person of data.people) {
+    const student = person.student;
+    if (!student?.teamId || student.teamJoinedAt) continue;
+    const team = data.teams.find((item) => item.id === student.teamId);
+    const joined = (data.events || [])
+      .filter((event) => event.subjectId === person.id && event.changes?.some((change) => change.field === "team" && change.to === team?.name))
+      .map((event) => event.at)
+      .sort()
+      .pop();
+    const floor = [team?.createdAt, person.createdAt].filter(Boolean).sort().pop();
+    student.teamJoinedAt = joined || floor || isoNow();
+  }
+}
+
+// Team colors: a soft tint behind dark initials, so every pair passes WCAG AA (all are above 7:1).
+// Colors help tell teams apart at a glance; the team name is always shown beside them.
+export const TEAM_COLORS = [
+  { key: "cyan", label: "Cyan", bg: "#cdf1f7", ink: "#00566b" },
+  { key: "blue", label: "Blue", bg: "#dbeafe", ink: "#1e40af" },
+  { key: "indigo", label: "Indigo", bg: "#e0e7ff", ink: "#3730a3" },
+  { key: "violet", label: "Violet", bg: "#ede9fe", ink: "#5b21b6" },
+  { key: "pink", label: "Pink", bg: "#fce7f3", ink: "#9d174d" },
+  { key: "red", label: "Red", bg: "#fee2e2", ink: "#991b1b" },
+  { key: "orange", label: "Orange", bg: "#ffedd5", ink: "#9a3412" },
+  { key: "amber", label: "Amber", bg: "#fef3c7", ink: "#92400e" },
+  { key: "green", label: "Green", bg: "#dcfce7", ink: "#166534" },
+  { key: "slate", label: "Slate", bg: "#e2e8f0", ink: "#1e293b" },
+];
+const isTeamColor = (key) => TEAM_COLORS.some((color) => color.key === key);
+// The color a new team gets: the least used so far, so neighbouring teams differ; ties go in palette order.
+export function nextTeamColor(teams) {
+  const used = new Map(TEAM_COLORS.map((color) => [color.key, 0]));
+  for (const team of teams) if (used.has(team.color)) used.set(team.color, used.get(team.color) + 1);
+  return TEAM_COLORS.reduce((best, color) => (used.get(color.key) < used.get(best.key) ? color : best)).key;
+}
+// Teams saved before colors existed get one, in order, so each keeps the same color from then on.
+function ensureTeamColors(data) {
+  for (const team of data.teams) if (!isTeamColor(team.color)) team.color = nextTeamColor(data.teams.filter((t) => isTeamColor(t.color)));
 }
 
 export function migrateV2(input) {
@@ -366,11 +451,23 @@ export function migrateV2(input) {
   ensureTraining(data);
   ensureImportDrafts(data);
   data.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  ensureTeamJoins(data);
+  ensureEffective(data);
   return validateStoreDatabase(data);
 }
 
 export function seedDatabase() {
-  return migrateV2(legacySeed());
+  const data = migrateV2(legacySeed());
+  // Demo members joined their teams on different days after the teams were set up, not all at once.
+  let n = 0;
+  for (const person of data.people) {
+    const student = person.student;
+    const team = student?.teamId && data.teams.find((item) => item.id === student.teamId);
+    if (!team) continue;
+    const at = Date.parse(team.createdAt) + ((n++ * 3) % 26) * 86400000;
+    student.teamJoinedAt = new Date(Math.min(at, Date.now())).toISOString();
+  }
+  return data;
 }
 
 function validateTraining(data) {
@@ -545,6 +642,7 @@ export function validateStoreDatabase(data) {
         typeof event.id !== "string" ||
         typeof event.at !== "string" ||
         !Number.isFinite(Date.parse(event.at)) ||
+        (event.effectiveAt != null && !Number.isFinite(Date.parse(event.effectiveAt))) ||
         typeof event.actorId !== "string" ||
         typeof event.actorName !== "string" ||
         typeof event.action !== "string" ||
@@ -587,6 +685,9 @@ export function normaliseDatabase(data) {
     }
     ensureTraining(next);
     ensureImportDrafts(next);
+    ensureTeamColors(next);
+    ensureTeamJoins(next);
+    ensureEffective(next);
     return validateStoreDatabase(next);
   }
   return migrateV2(data);
@@ -700,6 +801,7 @@ export function legacyView(data) {
         vouchers: namesFor(data.vouchers, [person.student.voucherId]),
         groups: namesFor(data.adminGroups, [person.student.adminGroupId]),
         teams: namesFor(data.teams, [person.student.teamId]),
+        teamJoinedAt: person.student.teamJoinedAt || null,
       });
     }
   }
@@ -796,7 +898,19 @@ function studentDetailsFrom(data, input, existing = {}) {
   };
   if (voucher) next.voucherId = voucher.id;
   else delete next.voucherId;
+  // A backdated join chosen when adding them (the Add Team Members dialog, or a CSV from a team).
+  const joined = cleanJoinDate(input.teamJoinedAt);
+  if (next.teamId && joined) {
+    next.teamJoinedAt = joined;
+    next.teamJoinedSet = true;
+  }
   return next;
+}
+// A join date a command may set: a real date, not in the future (a little slack for clocks).
+export function cleanJoinDate(value) {
+  const at = Date.parse(value);
+  if (!value || !Number.isFinite(at) || at > Date.now() + 12 * 3600000) return undefined;
+  return new Date(at).toISOString();
 }
 
 function statusAction(type, from, to) {
@@ -917,6 +1031,8 @@ export function createStore({ storage = null, initialData } = {}) {
   const transact = (change) => {
     const next = structuredClone(data);
     const result = change(next);
+    syncTeamJoins(data, next);
+    stampEffective(data, next);
     validateStoreDatabase(next);
     save(next);
     data = next;
@@ -1454,7 +1570,7 @@ export function createStore({ storage = null, initialData } = {}) {
         next.importDrafts = next.importDrafts.filter((item) => item.id !== id);
       });
     },
-    createTeam(name, description = "") {
+    createTeam(name, description = "", color = "") {
       return transact((next) => {
         const clean = String(name || "").trim();
         if (
@@ -1468,6 +1584,7 @@ export function createStore({ storage = null, initialData } = {}) {
           id: `${recordId("team", clean)}-${uid().slice(0, 8)}`,
           name: clean,
           description: String(description || "").trim(),
+          color: isTeamColor(color) ? color : nextTeamColor(next.teams),
           createdAt: isoNow(),
           createdBy: next.session.actorId || "system",
         };
@@ -1481,7 +1598,7 @@ export function createStore({ storage = null, initialData } = {}) {
       });
     },
     // Rename a team and change its description. Names stay unique.
-    updateTeam(id, { name, description } = {}) {
+    updateTeam(id, { name, description, color } = {}) {
       return transact((next) => {
         const team = next.teams.find((item) => item.id === id);
         if (!team) throw Error("That team no longer exists.");
@@ -1509,6 +1626,8 @@ export function createStore({ storage = null, initialData } = {}) {
           });
           team.description = text;
         }
+        // The color is how the team looks in lists, not a change to who's in it, so it isn't logged in History.
+        if (color !== undefined && isTeamColor(color)) team.color = color;
         team.updatedAt = isoNow();
         team.updatedBy = next.session.actorId;
         return team.id;
@@ -1521,7 +1640,7 @@ export function createStore({ storage = null, initialData } = {}) {
         if (!team) throw Error("That team no longer exists.");
         assertCanManageTeams(next);
         const members = next.people.filter((p) => !p.archivedAt && p.student?.teamId === id);
-        if (members.length) throw Error("Move this team's members before deleting it.");
+        if (members.length) throw Error("Move this team's members before removing it.");
         const withAccess = next.people.filter((p) => p.portal?.teamIds?.includes(id));
         for (const person of withAccess) person.portal.teamIds = person.portal.teamIds.filter((t) => t !== id);
         next.teams = next.teams.filter((item) => item.id !== id);

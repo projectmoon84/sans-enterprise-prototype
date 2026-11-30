@@ -10,7 +10,7 @@ import {
   validateCandidate,
 } from "./data.js";
 import { createStore, normaliseDatabase, STORAGE_KEY } from "./store.js";
-import { describeEvent } from "./activity.js";
+import { describeEvent, recordedLabel } from "./activity.js";
 const KEY = STORAGE_KEY;
 const $ = (s) => document.querySelector(s);
 const esc = (v) =>
@@ -184,6 +184,32 @@ function content() {
 function heading(title, description, actions = "", eyebrow = "People") {
   return `<div class="page-head"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="muted">${description}</p></div><div class="head-actions">${actions}</div></div>`;
 }
+// Sticky page header actions (see heading() in fidelity.js, the header every page uses). Once a sticky
+// header scrolls under the top bar, a slim bar with the page title slides in beneath it and the header's
+// own action buttons pin into it. They're the same elements, so label, style and focus order don't change.
+function syncPageBar() {
+  const root = document.documentElement;
+  const head = document.querySelector(".page-head.has-sticky-actions");
+  const topbar = document.querySelector(".topbar");
+  const main = document.querySelector("main.page");
+  if (!head || !topbar || !main) {
+    root.classList.remove("page-bar-on");
+    return;
+  }
+  const top = topbar.getBoundingClientRect().bottom;
+  const box = main.getBoundingClientRect();
+  root.style.setProperty("--bar-top", `${top}px`);
+  root.style.setProperty("--bar-left", `${box.left}px`);
+  root.style.setProperty("--bar-pad", getComputedStyle(main).paddingRight);
+  const r = head.getBoundingClientRect();
+  const on = r.top + r.height / 2 < top; // the buttons have gone under the top bar
+  // Keep the header's height while its buttons are pinned, so nothing below it moves.
+  if (on && !head.style.minHeight) head.style.minHeight = `${head.offsetHeight}px`;
+  head.classList.toggle("is-stuck", on);
+  root.classList.toggle("page-bar-on", on);
+}
+window.addEventListener("scroll", syncPageBar, { passive: true });
+window.addEventListener("resize", syncPageBar);
 function peopleView() {
   const portal = state.view === "portal",
     type = portal ? "portal" : "student";
@@ -253,7 +279,7 @@ function home() {
             .slice(0, 6)
             .map(
               (event) =>
-                `<div class="activity-row"><span class="activity-icon">${icon("clock")}</span><div>${describeEvent(event)}<p class="secondary">${new Date(event.at).toLocaleString("en-US")}</p></div></div>`,
+                `<div class="activity-row"><span class="activity-icon">${icon("clock")}</span><div>${describeEvent(event)}<p class="secondary">${recordedLabel(event.at)}</p></div></div>`,
             )
             .join("")
         : `<div class="empty">${icon("clock")}<h2>Your Next Step Starts Here</h2><p>Invite a portal user or add students. Changes will appear in this activity feed.</p></div>`
@@ -566,6 +592,7 @@ function toStudentInput(d) {
     voucher: d.voucher,
     workRole: d.workRole || "Student",
     accountSetup: !linkedPerson(d.email, "portal") && !accountLinked(d.email),
+    ...(d.teamJoinedAt ? { teamJoinedAt: d.teamJoinedAt } : {}),
   };
 }
 function studentSend() {

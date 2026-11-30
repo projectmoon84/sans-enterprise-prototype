@@ -508,3 +508,64 @@ test("permanent delete is Admin-only", () => {
   const target = students(store).find((u) => u.email !== "tom.halloway@example.com");
   assert.match(store.bulk("deletePermanently", [target.id]).skipped[0].reason, /do not have access/);
 });
+
+test("joining a team records the date; moving resets it; leaving clears it; older data is backfilled", () => {
+  const store = createStore();
+  const rows = students(store);
+  assert.ok(rows.filter((u) => u.teams.length).every((u) => u.teamJoinedAt), "every seeded member has a join date");
+  assert.ok(rows.filter((u) => !u.teams.length).every((u) => !u.teamJoinedAt), "nobody outside a team has one");
+  const a = rows.find((u) => u.teams[0]);
+  const before = a.teamJoinedAt;
+  store.createTeam("Incident Response");
+  store.bulk("team", [a.id], { team: "Incident Response" });
+  const moved = students(store).find((u) => u.id === a.id).teamJoinedAt;
+  assert.ok(moved > before, "a move starts a new join date");
+  assert.ok(Date.now() - Date.parse(moved) < 60000, "it's today");
+  store.bulk("team", [a.id], { team: "" });
+  assert.equal(students(store).find((u) => u.id === a.id).teamJoinedAt, null);
+  const old = store.snapshot();
+  old.people.forEach((p) => p.student && delete p.student.teamJoinedAt);
+  const back = createStore({ initialData: old });
+  assert.ok(students(back).filter((u) => u.teams.length).every((u) => u.teamJoinedAt), "teams saved before join dates get one");
+});
+
+test("a join can be backdated when adding to a team, inviting or importing; future dates are refused", () => {
+  const store = createStore();
+  store.createTeam("Incident Response");
+  const [a, b] = students(store).filter((u) => u.teams[0] !== "Incident Response");
+  const back = "2026-03-01T12:00:00.000Z";
+  store.bulk("team", [a.id], { team: "Incident Response", joinedAt: back });
+  assert.equal(students(store).find((u) => u.id === a.id).teamJoinedAt, back, "the chosen date is kept");
+  store.bulk("team", [b.id], { team: "Incident Response", joinedAt: "2999-01-01T00:00:00.000Z" });
+  assert.ok(Date.now() - Date.parse(students(store).find((u) => u.id === b.id).teamJoinedAt) < 60000, "a future date falls back to today");
+  const voucher = store.view().vouchers[0];
+  store.addStudent({ name: "New Person", email: "new.person@example.com", voucher, team: "Incident Response", teamJoinedAt: back });
+  assert.equal(students(store).find((u) => u.email === "new.person@example.com").teamJoinedAt, back, "an invite keeps it");
+  store.commitCsvImport([{ name: "Csv Person", email: "csv.person@example.com", voucher, team: "Incident Response", teamJoinedAt: back }]);
+  assert.equal(students(store).find((u) => u.email === "csv.person@example.com").teamJoinedAt, back, "a CSV import keeps it");
+  assert.ok(store.snapshot().people.every((p) => !p.student || !("teamJoinedSet" in p.student)), "the working mark isn't saved");
+});
+
+test("every History record keeps when it was recorded and when it took effect", () => {
+  const store = createStore();
+  store.createTeam("Incident Response");
+  const [a, b] = students(store).filter((u) => u.teams[0] !== "Incident Response");
+  const back = "2026-03-01T12:00:00.000Z";
+  const before = store.snapshot().events.length;
+  store.bulk("team", [a.id], { team: "Incident Response", joinedAt: back });
+  store.bulk("team", [b.id], { team: "Incident Response" });
+  const events = store.snapshot().events;
+  assert.ok(events.every((event) => event.at && event.effectiveAt), "all records have both");
+  const joinA = events.find((e) => e.subjectId === a.personId && e.changes?.some((c) => c.field === "team" && c.to === "Incident Response"));
+  const joinB = events.find((e) => e.subjectId === b.personId && e.changes?.some((c) => c.field === "team" && c.to === "Incident Response"));
+  assert.equal(joinA.effectiveAt, back, "a backdated join takes the chosen date");
+  assert.notEqual(joinA.at, back, "but is recorded now");
+  assert.equal(joinB.effectiveAt, joinB.at, "a join today takes effect when recorded");
+  store.bulk("team", [a.id], { team: null });
+  const leave = store.snapshot().events.find((e) => e.subjectId === a.personId && e.changes?.some((c) => c.field === "team" && c.from === "Incident Response" && !c.to));
+  assert.equal(leave.effectiveAt, leave.at, "leaving takes effect when recorded");
+  assert.ok(store.snapshot().events.length > before);
+  const old = store.snapshot();
+  old.events.forEach((e) => delete e.effectiveAt);
+  assert.ok(createStore({ initialData: old }).snapshot().events.every((e) => e.effectiveAt === e.at), "older records use their recorded time");
+});

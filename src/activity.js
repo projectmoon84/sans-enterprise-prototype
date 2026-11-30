@@ -141,7 +141,7 @@ export function describeEvent(event) {
     case "team.description_changed":
       return `${actor} changed the description of team ${target(event)}`;
     case "team.deleted":
-      return `${actor} deleted team ${target(event)}`;
+      return `${actor} removed team ${target(event)}`;
     case "import.completed":
       return `${actor} imported ${escapeHtml(value(event, "count", "to") || 0)} students from ${escapeHtml(value(event, "file", "to") || "CSV")}`;
     case "legacy.note":
@@ -175,11 +175,48 @@ export function dayLabel(iso, now = new Date()) {
   });
 }
 
+// 24-hour clock in the viewer's time zone, e.g. "14:05".
 export function timeLabel(iso) {
   return new Date(iso).toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
+}
+// "Nov 23, 2026 at 14:05:32", in the viewer's time zone.
+export function recordedLabel(iso) {
+  const date = new Date(iso);
+  return `${date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} at ${date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}`;
+}
+export function effectiveDateLabel(iso) {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+function localDay(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// When the change took effect; records from before effective dates existed use their recorded time.
+export function effectiveOf(event) {
+  return event.effectiveAt || event.at;
+}
+// Backdated: took effect on an earlier day than it was recorded (compared in the viewer's time zone).
+export function isBackdated(event) {
+  return startOfDay(new Date(effectiveOf(event))) < startOfDay(new Date(event.at));
+}
+// Team joins and moves are the changes people date themselves, so their effective date is always shown.
+export function isTeamMembershipEvent(event) {
+  return Boolean(event.subjectId && event.changes?.some((item) => item.field === "team"));
+}
+// The effective date beside an entry: always for team membership, otherwise only when backdated.
+export function effectiveNoteHtml(event) {
+  const backdated = isBackdated(event);
+  if (!backdated && !isTeamMembershipEvent(event)) return "";
+  const date = effectiveDateLabel(effectiveOf(event));
+  return `<span class="activity-effective${backdated ? " is-backdated" : ""}">${backdated ? `<span class="activity-backdated">Backdated</span>` : ""}Effective ${date}</span>`;
+}
+// Both times, in full, for the expanded entry.
+export function stampsHtml(event) {
+  return `<dl class="activity-stamps"><div><dt>Recorded</dt><dd><time datetime="${event.at}">${recordedLabel(event.at)}</time></dd></div><div><dt>Effective</dt><dd><time datetime="${effectiveOf(event)}">${effectiveDateLabel(effectiveOf(event))}</time>${isBackdated(event) ? " (backdated)" : ""}</dd></div></dl>`;
 }
 
 // Newest first, grouped by calendar day.
@@ -382,9 +419,10 @@ function csvCell(value) {
 }
 
 export function eventsToCsv(events) {
-  const header = ["time_utc", "actor", "subject", "action", "description", "target", "changes", "via", "batch_id"];
+  const header = ["time_utc", "effective_date", "actor", "subject", "action", "description", "target", "changes", "via", "batch_id"];
   const rows = events.map((event) => [
     event.at,
+    localDay(effectiveOf(event)),
     event.actorName,
     event.subjectName || "",
     event.action,

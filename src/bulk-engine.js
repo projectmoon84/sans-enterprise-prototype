@@ -136,16 +136,25 @@ const HANDLERS = {
   team: {
     role: "student",
     label: ({ params }) => (params.team ? `adding to team ${params.team}` : "removing from their team"),
-    prepare: ({ next, params }) => ({
-      team: params.team ? lookup(next.teams, params.team, "team") : null,
-    }),
-    apply({ next, h, batchId }, person, _role, { team }) {
+    prepare: ({ next, params }) => {
+      // An optional effective date for the join (backdating), as an ISO time not in the future.
+      const at = Date.parse(params.joinedAt);
+      return {
+        team: params.team ? lookup(next.teams, params.team, "team") : null,
+        joinedAt: params.team && Number.isFinite(at) && at <= Date.now() + 12 * 3600000 ? new Date(at).toISOString() : null,
+      };
+    },
+    apply({ next, h, batchId }, person, _role, { team, joinedAt }) {
       const student = person.student;
       if (!student) return { skip: "Not a student" };
       if ((student.teamId || null) === (team?.id || null)) return { unchanged: true };
       const previous = next.teams.find((item) => item.id === student.teamId);
       if (team) student.teamId = team.id;
       else delete student.teamId;
+      if (team && joinedAt) {
+        student.teamJoinedAt = joinedAt;
+        student.teamJoinedSet = true;
+      }
       person.updatedAt = h.isoNow();
       h.logEvent(next, {
         action: previous ? (team ? "student.team_changed" : "student.team_removed") : "student.team_added",

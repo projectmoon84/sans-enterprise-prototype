@@ -232,9 +232,13 @@ render = function () {
     if (typeof position === "number" && el.setSelectionRange)
       el.setSelectionRange(position, position);
   }
+  syncPageBar();
 };
-heading = function (title, description, actions = "") {
-  return `<div class="page-head"><div><h1>${title}</h1>${description ? `<p class="muted">${description}</p>` : ""}</div><div class="head-actions">${actions}</div></div>`;
+// The shared page header. Long list pages pass { sticky: true } (fifth argument) so their actions stay in
+// reach while scrolling; syncPageBar() in app.js does the pinning.
+heading = function (title, description, actions = "", eyebrow, options = {}) {
+  const sticky = Boolean(options.sticky && actions);
+  return `<div class="page-head${sticky ? " has-sticky-actions" : ""}"><div><h1>${title}</h1>${description ? `<p class="muted">${description}</p>` : ""}</div><div class="head-actions">${actions}</div>${sticky ? `<div class="page-bar" aria-hidden="true"><span class="page-bar-title">${title}</span></div>` : ""}</div>`;
 };
 peopleView = function () {
   const portal = state.view === "portal",
@@ -245,7 +249,7 @@ peopleView = function () {
     ? btn(icon("plus") + "Invite Portal User", "invite", "primary", 'data-spec="portal.invite-button" data-spec-label="Invite Portal user button"')
     : `<div class="menu-anchor" data-spec="students.add-menu" data-spec-label="Add students menu">${btn("Add Students" + icon("chevron"), "student-menu", "primary", 'aria-expanded="' + state.menu + '"')}${state.menu ? `<div class="dropdown-menu"><button data-action="add-student">Individuals</button><button data-action="upload">Upload a CSV</button></div>` : ""}</div>`;
   const checks = `<th class="selection-col">${checkRow("all", allSelected(users), "Select all visible people")}</th>`;
-  return `${heading(portal ? "Portal Users" : "Students", portal ? `${all.length} people can access this portal.` : "Students do not have access to this portal", actions)}<section class="card people-card" aria-label="${portal ? "Portal Users" : "Students"} list" data-spec="people.table" data-spec-label="People table">${toolbar()}<div class="table-wrap"><table class="people-table ${portal ? "portal-table" : "students-table"}"><colgroup>${portal ? '<col class="col-check"><col class="col-person"><col class="col-access"><col class="col-modifier"><col class="col-status"><col class="col-menu">' : '<col class="col-check"><col class="col-person"><col class="col-group"><col class="col-team"><col class="col-modifier"><col class="col-status"><col class="col-menu">'}</colgroup><thead><tr>${checks}${tableHead("Name", "name", !portal)}${portal ? tableHead("Access", "access", false) : tableHead("Admin Groups", "groups") + tableHead("Team", "teams")}${tableHead("Last Modified By", "updatedAt")}${tableHead(portal ? "Status / Last Access" : "Status", "status", !portal)}<th></th></tr></thead><tbody>${
+  return `${heading(portal ? "Portal Users" : "Students", portal ? `${all.length} people can access this portal.` : "Students do not have access to this portal", actions, undefined, { sticky: true })}<section class="card people-card" aria-label="${portal ? "Portal Users" : "Students"} list" data-spec="people.table" data-spec-label="People table">${toolbar()}<div class="table-wrap"><table class="people-table ${portal ? "portal-table" : "students-table"}"><colgroup>${portal ? '<col class="col-check"><col class="col-person"><col class="col-access"><col class="col-modifier"><col class="col-status"><col class="col-menu">' : '<col class="col-check"><col class="col-person"><col class="col-group"><col class="col-team"><col class="col-modifier"><col class="col-status"><col class="col-menu">'}</colgroup><thead><tr>${checks}${tableHead("Name", "name", !portal)}${portal ? tableHead("Access", "access", false) : tableHead("Admin Groups", "groups") + tableHead("Team", "teams")}${tableHead("Last Modified By", "updatedAt")}${tableHead(portal ? "Status / Last Access" : "Status", "status", !portal)}<th></th></tr></thead><tbody>${
     users.length
       ? users
           .map((u) => {

@@ -8,6 +8,7 @@ import {
   validateStoreDatabase,
   STORAGE_KEY,
   LEGACY_STORAGE_KEY,
+  TEAM_COLORS,
 } from "../src/store.js";
 
 const memoryStorage = (initial = {}) => {
@@ -340,4 +341,42 @@ test("createTeam keeps a description", () => {
   const store = createStore();
   const id = store.createTeam("Red Team", "Offensive exercises");
   assert.equal(store.snapshot().teams.find((t) => t.id === id).description, "Offensive exercises");
+});
+
+test("teams get a color: seeded, new, chosen, changed and backfilled", () => {
+  const keys = TEAM_COLORS.map((c) => c.key);
+  const seeded = seedDatabase();
+  assert.ok(seeded.teams.every((t) => keys.includes(t.color)), "every seeded team has a palette color");
+  assert.equal(new Set(seeded.teams.map((t) => t.color)).size, Math.min(seeded.teams.length, keys.length), "seeded teams differ");
+
+  const store = createStore({ storage: memoryStorage() });
+  const auto = store.createTeam("Incident Response");
+  const used = store.snapshot().teams.filter((t) => t.id !== auto).map((t) => t.color);
+  const autoColor = store.snapshot().teams.find((t) => t.id === auto).color;
+  assert.ok(keys.includes(autoColor));
+  if (used.length < keys.length) assert.ok(!used.includes(autoColor), "a new team gets an unused color while one is free");
+  const picked = store.createTeam("Blue Team", "", "violet");
+  assert.equal(store.snapshot().teams.find((t) => t.id === picked).color, "violet");
+  const odd = store.createTeam("Red Team", "", "not-a-color");
+  assert.ok(keys.includes(store.snapshot().teams.find((t) => t.id === odd).color), "an unknown color falls back to the palette");
+  store.updateTeam(picked, { color: "amber" });
+  assert.equal(store.snapshot().teams.find((t) => t.id === picked).color, "amber");
+  store.updateTeam(picked, { color: "neon" });
+  assert.equal(store.snapshot().teams.find((t) => t.id === picked).color, "amber", "an unknown color is ignored");
+
+  const old = structuredClone(seeded);
+  old.teams.forEach((t) => delete t.color);
+  const back = createStore({ initialData: old }).snapshot();
+  assert.ok(back.teams.every((t) => keys.includes(t.color)), "teams saved before colors get one on load");
+});
+
+test("every team color passes WCAG AA for its initials", () => {
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const c of TEAM_COLORS) {
+    const [a, b] = [lum(c.bg), lum(c.ink)].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${c.label} contrast`);
+  }
 });
