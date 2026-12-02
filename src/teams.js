@@ -498,7 +498,7 @@ function teamPageView() {
   const description = team.description
     ? `<p class="team-desc">${esc(team.description)}</p>`
     : `<p class="team-desc is-missing">${canManage ? `<button type="button" class="button-link" data-action="team-edit" data-team="${esc(team.id)}">Add a Description</button> so people can tell similar teams apart.` : "No Description"}</p>`;
-  return `<button class="back" data-action="teams-back">${icon("back")}Teams</button><header class="team-hero" data-spec="team.header" data-spec-label="Team header"><span class="tcf-monogram team-hero-mark" style="${teamMarkStyle(team)}" aria-hidden="true">${esc(teamMonogram(team.name))}</span><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
+  return `${breadcrumb([{ label: "Teams", action: "teams-back" }, { label: team.name }])}<header class="team-hero" data-spec="team.header" data-spec-label="Team header"><span class="tcf-monogram team-hero-mark" style="${teamMarkStyle(team)}" aria-hidden="true">${esc(teamMonogram(team.name))}</span><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
 }
 
 // Switching tabs: the cyan outline moves to the new card (a CSS transition), the panel eases to its new height, and the new
@@ -582,16 +582,21 @@ function changeTeamPage(change, fromEl, findTarget) {
 const teamsBaseContent = content;
 content = function () {
   if (state.view === "teams") return state.teamId ? teamPageView() : teamsListView();
-  const html = teamsBaseContent();
-  if (state.view === "profile" && state.profileReturnTeam) {
-    const team = teamById(state.profileReturnTeam);
-    if (team)
-      return html.replace(
-        /<button class="back" data-action="navigate" data-view="students">[\s\S]*?<\/button>/,
-        `<button class="back" data-action="team-return">${icon("back")}Back to ${esc(team.name)}</button>`,
-      );
-  }
-  return html;
+  return teamsBaseContent();
+};
+// A profile opened from a team (Members or Portal Users With Access) trails back through that team.
+// "Teams" uses the sidebar's own navigate action, which already clears the open team.
+// The sidebar follows the same route: a profile opened from a team keeps Groups → Teams current.
+const teamsBaseNavView = navView;
+navView = function () {
+  if (state.view === "profile" && state.profileReturnTeam && teamById(state.profileReturnTeam)) return "teams";
+  return teamsBaseNavView();
+};
+const teamsBaseProfileCrumbs = profileCrumbs;
+profileCrumbs = function (current) {
+  const team = state.profileReturnTeam && teamById(state.profileReturnTeam);
+  if (!team) return teamsBaseProfileCrumbs(current);
+  return breadcrumb([{ label: "Teams", action: "navigate", attrs: 'data-view="teams"' }, { label: team.name, action: "team-return" }, { label: current }]);
 };
 const teamsBaseBulkContext = bulkContext;
 bulkContext = function () {
@@ -617,9 +622,10 @@ openBulkPicker = function (ctx, kind, anchor) {
 const teamsBaseOpenProfile = openProfile;
 openProfile = function (id) {
   const fromTeam = state.view === "teams" && state.teamId ? state.teamId : null;
-  teamsBaseOpenProfile(id);
+  // Set the route before the profile renders, so the trail, sidebar and address never show a stale team.
   state.profileReturnTeam = fromTeam;
-  if (fromTeam) render();
+  state.profileReturnTab = fromTeam ? state.teamTab || "members" : null;
+  teamsBaseOpenProfile(id);
 };
 
 // ---------- Moving and removing members ----------
@@ -1446,7 +1452,7 @@ document.addEventListener(
       case "team-return": {
         stop();
         const id = a === "team-return" ? state.profileReturnTeam : null;
-        if (id) openTeam(id);
+        if (id) openTeam(id, state.profileReturnTab || "members");
         else leaveTeam();
         return;
       }

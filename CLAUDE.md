@@ -49,6 +49,7 @@ After any source change, run the syntax check, tests and build. Use `http://127.
 - Write all UI copy in US English (organization, color, canceled). This is an American client.
 - Use title case for headings, labels, navigation and buttons, matching the client's house style.
 - Preserve the offline, dependency-light client experience unless the task explicitly changes it.
+- Detail pages (a profile, a team, an internal user, and later admin groups) start with a breadcrumb trail from `breadcrumb()` in `app.js`, not a back button. Build the trail from where the person came from, not a fixed hierarchy (see `profileCrumbs()` in `tables.js`, extended in `teams.js`), and keep any extra route in the address (`place.js`) so a refresh keeps the same trail. Task screens such as the CSV import review keep their own Cancel/Back action, because leaving them discards work.
 
 ## People-model rules
 

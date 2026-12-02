@@ -1129,11 +1129,6 @@ dialog.compact {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.breadcrumb {
-  font-size: 11px;
-  color: #718095;
-  margin-bottom: 22px;
-}
 .help-list {
   font-size: 13px;
   line-height: 1.9;
@@ -1354,9 +1349,6 @@ table {
   }
   .org {
     max-width: 130px;
-  }
-  .breadcrumb {
-    margin-bottom: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2062,6 +2054,89 @@ button:disabled {
   width: 16px;
   height: 16px;
 ;font-size:20px}
+/* Breadcrumb trail above detail pages, in place of the back link (see breadcrumb() in app.js). It sits where the
+   back link sat, at the same height. Earlier steps are links; the current page is plain text. */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+.breadcrumb li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  max-width: 220px;
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: #007f9c;
+  cursor: pointer;
+}
+.breadcrumb-link span,
+.breadcrumb-current span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breadcrumb-link:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.breadcrumb-link .ms {
+  display: none;
+  font-size: 16px;
+}
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: #90a1b9;
+}
+/* The current page gives way first when the trail runs out of room. */
+.breadcrumb li.breadcrumb-current {
+  flex-shrink: 1;
+}
+.breadcrumb-current span {
+  display: block;
+  max-width: 360px;
+  color: #45556c;
+}
+/* Narrow screens: just the step before this one, as "‹ Parent". */
+@media (max-width: 760px) {
+  .breadcrumb li,
+  .breadcrumb-sep {
+    display: none;
+  }
+  .breadcrumb li.breadcrumb-parent {
+    display: flex;
+  }
+  .breadcrumb-link .ms {
+    display: inline-block;
+  }
+  .breadcrumb-link {
+    max-width: none;
+  }
+}
 .view-students .page-head {
   height: 140px;
   align-items: flex-start;
@@ -4290,7 +4365,7 @@ html::-webkit-scrollbar {
 .view-profile {
   padding-bottom: 56px;
 }
-.view-profile .back {
+.view-profile .breadcrumb {
   margin-bottom: 18px;
 }
 .profile-summary {
@@ -10706,6 +10781,20 @@ function content() {
     return supportingView();
   return peopleView();
 }
+// Breadcrumb trail shown above a page in place of a back button. `items` runs from the top of the trail to the
+// current page: every item but the last takes an `action` (and optional `attrs`) and is a button back to that
+// step; the last is the current page. Callers build the trail from where the person came from, not a fixed path.
+// On narrow screens the CSS shrinks it to a single "‹ Parent" link.
+function breadcrumb(items) {
+  const last = items.length - 1;
+  return `<nav class="breadcrumb" aria-label="Breadcrumb" data-spec="nav.breadcrumb" data-spec-label="Breadcrumb"><ol>${items
+    .map((item, i) =>
+      i === last
+        ? `<li class="breadcrumb-current"><span aria-current="page" title="${esc(item.label)}">${esc(item.label)}</span></li>`
+        : `<li${i === last - 1 ? ' class="breadcrumb-parent"' : ""}><button type="button" class="breadcrumb-link" data-action="${item.action}" ${item.attrs || ""} title="${esc(item.label)}">${icon("back")}<span>${esc(item.label)}</span></button><span class="breadcrumb-sep" aria-hidden="true">/</span></li>`,
+    )
+    .join("")}</ol></nav>`;
+}
 function heading(title, description, actions = "", eyebrow = "People") {
   return `<div class="page-head"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="muted">${description}</p></div><div class="head-actions">${actions}</div></div>`;
 }
@@ -13740,11 +13829,16 @@ function closeRowMenuOnScroll() {
 }
 
 // ---------- Profile page (placeholder) ----------
+// The trail above a profile follows where it was opened from. This is the list route (Students or Portal Users);
+// teams.js extends it for profiles opened from a team.
+function profileCrumbs(current) {
+  const from = state.profileFrom === "students" ? "students" : "portal";
+  return breadcrumb([{ label: from === "portal" ? "Portal Users" : "Students", action: "navigate", attrs: `data-view="${from}"` }, { label: current }]);
+}
 function profileView() {
   const u = db.users.find((x) => x.id === state.profileId);
-  const from = state.profileFrom === "students" ? "students" : "portal";
   if (!u)
-    return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back</button>${heading("Person not found", "This record may have been deleted.")}`;
+    return `${profileCrumbs("Person Not Found")}${heading("Person Not Found", "This record may have been deleted.")}`;
   const portal = u.type === "portal",
     other = linkedPerson(u.email, otherType(u.type));
   const rows = portal
@@ -13766,7 +13860,7 @@ function profileView() {
       ];
   if (u.accountSetup && u.status === "Pending invite")
     rows.push(["SANS account", "Awaiting Account Creation"]);
-  return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back to ${from === "portal" ? "Portal Users" : "Students"}</button>
+  return `${profileCrumbs(u.name || u.email)}
  <div class="page-head profile-head"><div class="profile-title"><span class="profile-avatar">${esc(initial(u.name || u.email))}</span><div><p class="eyebrow">${portal ? "Portal User" : "Student"}</p><h1>${esc(u.name || u.email)}</h1><p class="muted">${esc(portal ? u.role : u.workRole || "Student")} · ${esc(u.email)}</p></div></div><div class="head-actions">${btn(icon("edit") + "Edit Details", "edit-user", "", 'data-id="' + esc(u.id) + '"')}</div></div>
  <div class="note profile-placeholder">${icon("info")}<span>Profile page placeholder. The full profile is still to be specced. This shows the record’s current details.</span></div>
  <div class="profile-grid"><section class="card"><h2>Details</h2><dl class="profile-details">${rows.map(([l, v, html]) => `<div><dt>${l}</dt><dd>${html ? v : esc(v)}</dd></div>`).join("")}</dl></section>
@@ -13790,12 +13884,8 @@ render = function () {
   document.querySelectorAll(".floating-menu-host").forEach((h) => h.remove());
   tablesBaseRender();
   enhanceTables();
-  if (state.view === "profile")
-    document
-      .querySelector(
-        `.nav-btn[data-view="${state.profileFrom === "students" ? "students" : "portal"}"]`,
-      )
-      ?.classList.add("active");
+  // navView() (fidelity.js, extended in teams.js) says which sidebar item a profile belongs to.
+  if (state.view === "profile") document.querySelector(`.nav-btn[data-view="${navView()}"]`)?.classList.add("active");
   placeRowMenu();
 };
 
@@ -14128,9 +14218,8 @@ function profileActivityCard(person, events) {
 
 profileView = function () {
   const { snapshot, person, actor } = profileContext();
-  const from = state.profileFrom === "students" ? "students" : "portal";
   if (!person || person.archivedAt)
-    return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back</button>${heading("Person not found", "This record may have been removed.")}`;
+    return `${profileCrumbs("Person Not Found")}${heading("Person Not Found", "This record may have been removed.")}`;
 
   const permissions = profilePermissions(person, actor);
   const portal = person.portal;
@@ -14192,7 +14281,7 @@ profileView = function () {
       )}${student.status === "Needs voucher" ? '<p class="profile-readonly">Invitation on hold until a voucher is assigned.</p>' : ""}${!permissions.canEditStudent && actor?.portal?.role === "Limited Admin" ? '<p class="profile-readonly">This student is outside your assigned scope.</p>' : ""}</section>`
     : `<section class="card profile-access-card profile-empty-card" aria-labelledby="profile-student-title">${profileSectionHead("Student Details", "", "profile-student-title")}<div class="profile-empty">${icon("school")}<h3>Not a student</h3><p>No training voucher or student assignments are attached.</p>${permissions.canAddStudent && activeRow ? btn("Add as Student", "add-as-student", "primary", `data-id="${esc(activeRow.id)}"`) : ""}</div></section>`;
 
-  return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back to ${from === "portal" ? "Portal Users" : "Students"}</button>
+  return `${profileCrumbs(person.name || person.email)}
   <section class="profile-summary" aria-labelledby="profile-name">
     <div class="profile-identity"><span class="profile-avatar">${esc(initial(person.name || person.email))}</span><div><h1 id="profile-name" tabindex="-1">${esc(person.name || person.email)}</h1><p>${esc(person.workRole || "Work Role Not Set")}</p><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></div></div>
     <div class="profile-summary-side"><div class="profile-role-list" aria-label="Access Roles and Statuses">${roleChips}</div><div class="profile-account">${icon(person.sansAccount === "linked" ? "check_circle" : "schedule")}<span><small>SANS account</small><strong>${esc(account)}</strong></span></div>${permissions.canEditDetails ? btn(icon("edit") + "Edit Details", "profile-edit-details") : ""}${permissions.canEditDetails || permissions.canEditStudent ? btn(icon("trash") + "Remove…", "profile-remove-person", "danger") : ""}</div>
@@ -16564,7 +16653,7 @@ function teamPageView() {
   const description = team.description
     ? `<p class="team-desc">${esc(team.description)}</p>`
     : `<p class="team-desc is-missing">${canManage ? `<button type="button" class="button-link" data-action="team-edit" data-team="${esc(team.id)}">Add a Description</button> so people can tell similar teams apart.` : "No Description"}</p>`;
-  return `<button class="back" data-action="teams-back">${icon("back")}Teams</button><header class="team-hero" data-spec="team.header" data-spec-label="Team header"><span class="tcf-monogram team-hero-mark" style="${teamMarkStyle(team)}" aria-hidden="true">${esc(teamMonogram(team.name))}</span><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
+  return `${breadcrumb([{ label: "Teams", action: "teams-back" }, { label: team.name }])}<header class="team-hero" data-spec="team.header" data-spec-label="Team header"><span class="tcf-monogram team-hero-mark" style="${teamMarkStyle(team)}" aria-hidden="true">${esc(teamMonogram(team.name))}</span><div class="team-hero-text"><h1 class="team-title">${esc(team.name)}</h1>${description}<p class="team-meta">Created by ${esc(personName(team.createdBy))} on ${esc(new Date(team.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }))}</p></div>${canManage ? teamMenu(team, "page") : ""}</header><div class="team-tiles" role="tablist" aria-label="${esc(team.name)}" data-spec="team.tabs" data-spec-label="Team summary tabs">${TEAM_TABS.map((key) => teamTile(key, team, s, events)).join("")}</div><div class="team-panel-wrap" role="tabpanel" id="team-panel" aria-labelledby="team-tab-${state.teamTab}">${panel}</div>`;
 }
 
 // Switching tabs: the cyan outline moves to the new card (a CSS transition), the panel eases to its new height, and the new
@@ -16648,16 +16737,21 @@ function changeTeamPage(change, fromEl, findTarget) {
 const teamsBaseContent = content;
 content = function () {
   if (state.view === "teams") return state.teamId ? teamPageView() : teamsListView();
-  const html = teamsBaseContent();
-  if (state.view === "profile" && state.profileReturnTeam) {
-    const team = teamById(state.profileReturnTeam);
-    if (team)
-      return html.replace(
-        /<button class="back" data-action="navigate" data-view="students">[\s\S]*?<\/button>/,
-        `<button class="back" data-action="team-return">${icon("back")}Back to ${esc(team.name)}</button>`,
-      );
-  }
-  return html;
+  return teamsBaseContent();
+};
+// A profile opened from a team (Members or Portal Users With Access) trails back through that team.
+// "Teams" uses the sidebar's own navigate action, which already clears the open team.
+// The sidebar follows the same route: a profile opened from a team keeps Groups → Teams current.
+const teamsBaseNavView = navView;
+navView = function () {
+  if (state.view === "profile" && state.profileReturnTeam && teamById(state.profileReturnTeam)) return "teams";
+  return teamsBaseNavView();
+};
+const teamsBaseProfileCrumbs = profileCrumbs;
+profileCrumbs = function (current) {
+  const team = state.profileReturnTeam && teamById(state.profileReturnTeam);
+  if (!team) return teamsBaseProfileCrumbs(current);
+  return breadcrumb([{ label: "Teams", action: "navigate", attrs: 'data-view="teams"' }, { label: team.name, action: "team-return" }, { label: current }]);
 };
 const teamsBaseBulkContext = bulkContext;
 bulkContext = function () {
@@ -16683,9 +16777,10 @@ openBulkPicker = function (ctx, kind, anchor) {
 const teamsBaseOpenProfile = openProfile;
 openProfile = function (id) {
   const fromTeam = state.view === "teams" && state.teamId ? state.teamId : null;
-  teamsBaseOpenProfile(id);
+  // Set the route before the profile renders, so the trail, sidebar and address never show a stale team.
   state.profileReturnTeam = fromTeam;
-  if (fromTeam) render();
+  state.profileReturnTab = fromTeam ? state.teamTab || "members" : null;
+  teamsBaseOpenProfile(id);
 };
 
 // ---------- Moving and removing members ----------
@@ -17512,7 +17607,7 @@ document.addEventListener(
       case "team-return": {
         stop();
         const id = a === "team-return" ? state.profileReturnTeam : null;
-        if (id) openTeam(id);
+        if (id) openTeam(id, state.profileReturnTab || "members");
         else leaveTeam();
         return;
       }
@@ -18151,7 +18246,7 @@ function iuListView() {
 // ---------- Profile ----------
 function iuProfileView() {
   const p = iuPerson(state.iuId);
-  const back = `<button class="back" data-action="iu-back">${icon("back")}Back to Internal Users</button>`;
+  const back = breadcrumb([{ label: "Internal Users", action: "iu-back" }, { label: p ? p.name : "Person Not Found" }]);
   if (!p) return `${back}${heading("Person Not Found", "This record may have been removed.")}`;
   const [by, byMeta] = iuAddedBy(p);
   const actions =
@@ -18772,12 +18867,13 @@ if (state.view === "internal-users") render();
 function placeHash() {
   if (state.view === "import") return "";
   if (state.view === "teams" && state.teamId) return `#/teams/${encodeURIComponent(state.teamId)}/${state.teamTab || "members"}`;
-  if (state.view === "profile" && state.profileId) return `#/profile/${encodeURIComponent(state.profileId)}`;
+  if (state.view === "profile" && state.profileId)
+    return `#/profile/${encodeURIComponent(state.profileId)}${state.profileReturnTeam ? `/team/${encodeURIComponent(state.profileReturnTeam)}/${state.profileReturnTab || "members"}` : ""}`;
   return `#/${state.view}`;
 }
 
 function restorePlace() {
-  const [view, id, tab] = location.hash
+  const [view, id, tab, fromTeam, fromTab] = location.hash
     .replace(/^#\/?/, "")
     .split("/")
     .filter(Boolean)
@@ -18789,6 +18885,7 @@ function restorePlace() {
       }
     });
   if (!view || view === "import") return false;
+  if (view !== "profile") state.profileReturnTeam = state.profileReturnTab = null;
   if (view === "teams") {
     teamsState();
     state.teamId = id && teamById(id) ? id : null;
@@ -18801,6 +18898,10 @@ function restorePlace() {
     if (!person) return false;
     state.profileId = id;
     state.profileFrom = person.type === "portal" ? "portal" : "students";
+    // #/profile/<id>/team/<teamId>/<tab>: opened from a team, so the breadcrumb trails back through it.
+    const viaTeam = tab === "team" && fromTeam && teamById(fromTeam);
+    state.profileReturnTeam = viaTeam ? fromTeam : null;
+    state.profileReturnTab = viaTeam && TEAM_TABS.includes(fromTab) ? fromTab : viaTeam ? "members" : null;
     state.view = "profile";
     return true;
   }

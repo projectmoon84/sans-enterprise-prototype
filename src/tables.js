@@ -138,11 +138,16 @@ function closeRowMenuOnScroll() {
 }
 
 // ---------- Profile page (placeholder) ----------
+// The trail above a profile follows where it was opened from. This is the list route (Students or Portal Users);
+// teams.js extends it for profiles opened from a team.
+function profileCrumbs(current) {
+  const from = state.profileFrom === "students" ? "students" : "portal";
+  return breadcrumb([{ label: from === "portal" ? "Portal Users" : "Students", action: "navigate", attrs: `data-view="${from}"` }, { label: current }]);
+}
 function profileView() {
   const u = db.users.find((x) => x.id === state.profileId);
-  const from = state.profileFrom === "students" ? "students" : "portal";
   if (!u)
-    return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back</button>${heading("Person not found", "This record may have been deleted.")}`;
+    return `${profileCrumbs("Person Not Found")}${heading("Person Not Found", "This record may have been deleted.")}`;
   const portal = u.type === "portal",
     other = linkedPerson(u.email, otherType(u.type));
   const rows = portal
@@ -164,7 +169,7 @@ function profileView() {
       ];
   if (u.accountSetup && u.status === "Pending invite")
     rows.push(["SANS account", "Awaiting Account Creation"]);
-  return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back to ${from === "portal" ? "Portal Users" : "Students"}</button>
+  return `${profileCrumbs(u.name || u.email)}
  <div class="page-head profile-head"><div class="profile-title"><span class="profile-avatar">${esc(initial(u.name || u.email))}</span><div><p class="eyebrow">${portal ? "Portal User" : "Student"}</p><h1>${esc(u.name || u.email)}</h1><p class="muted">${esc(portal ? u.role : u.workRole || "Student")} · ${esc(u.email)}</p></div></div><div class="head-actions">${btn(icon("edit") + "Edit Details", "edit-user", "", 'data-id="' + esc(u.id) + '"')}</div></div>
  <div class="note profile-placeholder">${icon("info")}<span>Profile page placeholder. The full profile is still to be specced. This shows the record’s current details.</span></div>
  <div class="profile-grid"><section class="card"><h2>Details</h2><dl class="profile-details">${rows.map(([l, v, html]) => `<div><dt>${l}</dt><dd>${html ? v : esc(v)}</dd></div>`).join("")}</dl></section>
@@ -188,12 +193,8 @@ render = function () {
   document.querySelectorAll(".floating-menu-host").forEach((h) => h.remove());
   tablesBaseRender();
   enhanceTables();
-  if (state.view === "profile")
-    document
-      .querySelector(
-        `.nav-btn[data-view="${state.profileFrom === "students" ? "students" : "portal"}"]`,
-      )
-      ?.classList.add("active");
+  // navView() (fidelity.js, extended in teams.js) says which sidebar item a profile belongs to.
+  if (state.view === "profile") document.querySelector(`.nav-btn[data-view="${navView()}"]`)?.classList.add("active");
   placeRowMenu();
 };
 

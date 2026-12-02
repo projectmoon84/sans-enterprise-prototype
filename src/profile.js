@@ -241,9 +241,8 @@ function profileActivityCard(person, events) {
 
 profileView = function () {
   const { snapshot, person, actor } = profileContext();
-  const from = state.profileFrom === "students" ? "students" : "portal";
   if (!person || person.archivedAt)
-    return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back</button>${heading("Person not found", "This record may have been removed.")}`;
+    return `${profileCrumbs("Person Not Found")}${heading("Person Not Found", "This record may have been removed.")}`;
 
   const permissions = profilePermissions(person, actor);
   const portal = person.portal;
@@ -305,7 +304,7 @@ profileView = function () {
       )}${student.status === "Needs voucher" ? '<p class="profile-readonly">Invitation on hold until a voucher is assigned.</p>' : ""}${!permissions.canEditStudent && actor?.portal?.role === "Limited Admin" ? '<p class="profile-readonly">This student is outside your assigned scope.</p>' : ""}</section>`
     : `<section class="card profile-access-card profile-empty-card" aria-labelledby="profile-student-title">${profileSectionHead("Student Details", "", "profile-student-title")}<div class="profile-empty">${icon("school")}<h3>Not a student</h3><p>No training voucher or student assignments are attached.</p>${permissions.canAddStudent && activeRow ? btn("Add as Student", "add-as-student", "primary", `data-id="${esc(activeRow.id)}"`) : ""}</div></section>`;
 
-  return `<button class="back" data-action="navigate" data-view="${from}">${icon("back")}Back to ${from === "portal" ? "Portal Users" : "Students"}</button>
+  return `${profileCrumbs(person.name || person.email)}
   <section class="profile-summary" aria-labelledby="profile-name">
     <div class="profile-identity"><span class="profile-avatar">${esc(initial(person.name || person.email))}</span><div><h1 id="profile-name" tabindex="-1">${esc(person.name || person.email)}</h1><p>${esc(person.workRole || "Work Role Not Set")}</p><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></div></div>
     <div class="profile-summary-side"><div class="profile-role-list" aria-label="Access Roles and Statuses">${roleChips}</div><div class="profile-account">${icon(person.sansAccount === "linked" ? "check_circle" : "schedule")}<span><small>SANS account</small><strong>${esc(account)}</strong></span></div>${permissions.canEditDetails ? btn(icon("edit") + "Edit Details", "profile-edit-details") : ""}${permissions.canEditDetails || permissions.canEditStudent ? btn(icon("trash") + "Remove…", "profile-remove-person", "danger") : ""}</div>
