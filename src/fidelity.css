@@ -4609,7 +4609,7 @@ tbody td {
 .drawer-tabs [role="tab"][aria-selected="true"] { color: #0f172b; font-weight: 500; border-bottom-color: #00a8c8; }
 .drawer-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .drawer-section { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; overflow-y: auto; }
-.drawer-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.drawer-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .drawer-filter { display: grid; gap: 4px; font-size: 12px; color: #62748e; min-width: 0; }
 .drawer-filter select { min-width: 0; width: 100%; appearance: none; border: 1px solid #c5d4e8; border-radius: 10px; padding: 7px 26px 7px 10px; font-size: 13px; color: #0f172b; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4 3 4 3-4' fill='%238ba4c4'/%3E%3C/svg%3E") no-repeat right 8px center; }
 .drawer-select-all { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #31445f; padding: 2px 12px; }
@@ -5349,7 +5349,7 @@ dialog.team-add-modal { height: min(760px, calc(100dvh - 48px)); }
   dialog.team-add-modal { height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); }
   .team-add-modal .team-add-tabs { gap: 16px; margin-left: -16px; margin-right: -16px; padding: 0 16px; overflow-x: auto; }
   .team-add-modal .drawer-section { padding: 16px; gap: 12px; }
-  .team-add-modal .drawer-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .team-add-modal .drawer-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* One frame for all three tabs. The CSV step normally has its own larger dialog (768px, white, 24px
    title, 40px padding); inside the team dialog it takes the shared frame so tabs don't change the
@@ -5522,7 +5522,7 @@ dialog#modal.team-add-modal { width: min(960px, calc(100vw - 48px)); min-height:
 
 /* Team History filters (ticket 8): Search, Person, Action, From and To in one row that wraps. The
    dates open the shared calendar (.date-pop). */
-.team-history-filters { grid-template-columns: minmax(220px, 2fr) minmax(170px, 1fr) minmax(220px, 1.2fr); margin-bottom: 4px; }
+.team-history-filters { grid-template-columns: minmax(220px, 2fr) minmax(220px, 1.2fr); margin-bottom: 4px; }
 .team-history-filters .search { position: relative; margin: 0; }
 .team-history-filters .search > .teams-icon { position: absolute; top: 10px; left: 13px; color: #90a1b9; pointer-events: none; }
 .team-history-filters .search input { width: 100%; height: 40px; padding: 7px 12px 7px 41px; border: 1px solid #cad5e2; border-radius: 9999px; background: #fff; font-size: 14px; color: #0f172b; }
@@ -5543,10 +5543,6 @@ dialog#modal.team-add-modal { width: min(960px, calc(100vw - 48px)); min-height:
 .history-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin: 10px 0 2px; }
 .history-summary .activity-summary { margin: 0; }
 .history-empty { padding: 40px 16px 32px; text-align: center; }
-@media (max-width: 1100px) {
-  .team-history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .team-history-filters .history-search-field { grid-column: 1 / -1; }
-}
 @media (max-width: 560px) {
   .team-history-filters { grid-template-columns: 1fr; gap: 12px; }
 }
