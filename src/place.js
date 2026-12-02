@@ -7,12 +7,13 @@
 function placeHash() {
   if (state.view === "import") return "";
   if (state.view === "teams" && state.teamId) return `#/teams/${encodeURIComponent(state.teamId)}/${state.teamTab || "members"}`;
-  if (state.view === "profile" && state.profileId) return `#/profile/${encodeURIComponent(state.profileId)}`;
+  if (state.view === "profile" && state.profileId)
+    return `#/profile/${encodeURIComponent(state.profileId)}${state.profileReturnTeam ? `/team/${encodeURIComponent(state.profileReturnTeam)}/${state.profileReturnTab || "members"}` : ""}`;
   return `#/${state.view}`;
 }
 
 function restorePlace() {
-  const [view, id, tab] = location.hash
+  const [view, id, tab, fromTeam, fromTab] = location.hash
     .replace(/^#\/?/, "")
     .split("/")
     .filter(Boolean)
@@ -36,6 +37,10 @@ function restorePlace() {
     if (!person) return false;
     state.profileId = id;
     state.profileFrom = person.type === "portal" ? "portal" : "students";
+    // #/profile/<id>/team/<teamId>/<tab>: opened from a team, so the breadcrumb trails back through it.
+    const viaTeam = tab === "team" && fromTeam && teamById(fromTeam);
+    state.profileReturnTeam = viaTeam ? fromTeam : null;
+    state.profileReturnTab = viaTeam && TEAM_TABS.includes(fromTab) ? fromTab : viaTeam ? "members" : null;
     state.view = "profile";
     return true;
   }

@@ -181,6 +181,20 @@ function content() {
     return supportingView();
   return peopleView();
 }
+// Breadcrumb trail shown above a page in place of a back button. `items` runs from the top of the trail to the
+// current page: every item but the last takes an `action` (and optional `attrs`) and is a button back to that
+// step; the last is the current page. Callers build the trail from where the person came from, not a fixed path.
+// On narrow screens the CSS shrinks it to a single "‹ Parent" link.
+function breadcrumb(items) {
+  const last = items.length - 1;
+  return `<nav class="breadcrumb" aria-label="Breadcrumb" data-spec="nav.breadcrumb" data-spec-label="Breadcrumb"><ol>${items
+    .map((item, i) =>
+      i === last
+        ? `<li class="breadcrumb-current"><span aria-current="page" title="${esc(item.label)}">${esc(item.label)}</span></li>`
+        : `<li${i === last - 1 ? ' class="breadcrumb-parent"' : ""}><button type="button" class="breadcrumb-link" data-action="${item.action}" ${item.attrs || ""} title="${esc(item.label)}">${icon("back")}<span>${esc(item.label)}</span></button><span class="breadcrumb-sep" aria-hidden="true">/</span></li>`,
+    )
+    .join("")}</ol></nav>`;
+}
 function heading(title, description, actions = "", eyebrow = "People") {
   return `<div class="page-head"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="muted">${description}</p></div><div class="head-actions">${actions}</div></div>`;
 }

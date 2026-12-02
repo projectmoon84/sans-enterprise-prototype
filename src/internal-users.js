@@ -196,7 +196,7 @@ function iuListView() {
 // ---------- Profile ----------
 function iuProfileView() {
   const p = iuPerson(state.iuId);
-  const back = `<button class="back" data-action="iu-back">${icon("back")}Back to Internal Users</button>`;
+  const back = breadcrumb([{ label: "Internal Users", action: "iu-back" }, { label: p ? p.name : "Person Not Found" }]);
   if (!p) return `${back}${heading("Person Not Found", "This record may have been removed.")}`;
   const [by, byMeta] = iuAddedBy(p);
   const actions =

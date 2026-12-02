@@ -1084,11 +1084,6 @@ dialog.compact {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.breadcrumb {
-  font-size: 11px;
-  color: #718095;
-  margin-bottom: 22px;
-}
 .help-list {
   font-size: 13px;
   line-height: 1.9;
@@ -1306,9 +1301,6 @@ table {
   }
   .org {
     max-width: 130px;
-  }
-  .breadcrumb {
-    margin-bottom: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

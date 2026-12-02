@@ -641,6 +641,89 @@ button:disabled {
   width: 16px;
   height: 16px;
 }
+/* Breadcrumb trail above detail pages, in place of the back link (see breadcrumb() in app.js). It sits where the
+   back link sat, at the same height. Earlier steps are links; the current page is plain text. */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+.breadcrumb li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  max-width: 220px;
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: #007f9c;
+  cursor: pointer;
+}
+.breadcrumb-link span,
+.breadcrumb-current span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breadcrumb-link:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.breadcrumb-link .ms {
+  display: none;
+  font-size: 16px;
+}
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: #90a1b9;
+}
+/* The current page gives way first when the trail runs out of room. */
+.breadcrumb li.breadcrumb-current {
+  flex-shrink: 1;
+}
+.breadcrumb-current span {
+  display: block;
+  max-width: 360px;
+  color: #45556c;
+}
+/* Narrow screens: just the step before this one, as "‹ Parent". */
+@media (max-width: 760px) {
+  .breadcrumb li,
+  .breadcrumb-sep {
+    display: none;
+  }
+  .breadcrumb li.breadcrumb-parent {
+    display: flex;
+  }
+  .breadcrumb-link .ms {
+    display: inline-block;
+  }
+  .breadcrumb-link {
+    max-width: none;
+  }
+}
 .view-students .page-head {
   height: 140px;
   align-items: flex-start;
@@ -2773,7 +2856,7 @@ html::-webkit-scrollbar {
 .view-profile {
   padding-bottom: 56px;
 }
-.view-profile .back {
+.view-profile .breadcrumb {
   margin-bottom: 18px;
 }
 .profile-summary {
