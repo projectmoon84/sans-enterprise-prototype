@@ -615,6 +615,12 @@ content = function () {
 };
 // A profile opened from a team (Members or Portal Users With Access) trails back through that team.
 // "Teams" uses the sidebar's own navigate action, which already clears the open team.
+// The sidebar follows the same route: a profile opened from a team keeps Groups → Teams current.
+const teamsBaseNavView = navView;
+navView = function () {
+  if (state.view === "profile" && state.profileReturnTeam && teamById(state.profileReturnTeam)) return "teams";
+  return teamsBaseNavView();
+};
 const teamsBaseProfileCrumbs = profileCrumbs;
 profileCrumbs = function (current) {
   const team = state.profileReturnTeam && teamById(state.profileReturnTeam);
@@ -645,11 +651,10 @@ openBulkPicker = function (ctx, kind, anchor) {
 const teamsBaseOpenProfile = openProfile;
 openProfile = function (id) {
   const fromTeam = state.view === "teams" && state.teamId ? state.teamId : null;
-  const fromTab = state.teamTab || "members";
-  teamsBaseOpenProfile(id);
+  // Set the route before the profile renders, so the trail, sidebar and address never show a stale team.
   state.profileReturnTeam = fromTeam;
-  state.profileReturnTab = fromTeam ? fromTab : null;
-  if (fromTeam) render();
+  state.profileReturnTab = fromTeam ? state.teamTab || "members" : null;
+  teamsBaseOpenProfile(id);
 };
 
 // ---------- Moving and removing members ----------

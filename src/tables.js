@@ -193,12 +193,8 @@ render = function () {
   document.querySelectorAll(".floating-menu-host").forEach((h) => h.remove());
   tablesBaseRender();
   enhanceTables();
-  if (state.view === "profile")
-    document
-      .querySelector(
-        `.nav-btn[data-view="${state.profileFrom === "students" ? "students" : "portal"}"]`,
-      )
-      ?.classList.add("active");
+  // navView() (fidelity.js, extended in teams.js) says which sidebar item a profile belongs to.
+  if (state.view === "profile") document.querySelector(`.nav-btn[data-view="${navView()}"]`)?.classList.add("active");
   placeRowMenu();
 };
 

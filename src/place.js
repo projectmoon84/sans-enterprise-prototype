@@ -25,6 +25,7 @@ function restorePlace() {
       }
     });
   if (!view || view === "import") return false;
+  if (view !== "profile") state.profileReturnTeam = state.profileReturnTab = null;
   if (view === "teams") {
     teamsState();
     state.teamId = id && teamById(id) ? id : null;
