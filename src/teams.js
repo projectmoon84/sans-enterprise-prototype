@@ -279,7 +279,6 @@ function teamsListView() {
 var TEAM_MEMBER_CHIPS = [
   ["all", "All", () => true],
   ["pending", "Pending invite", (u) => u.status === "Pending invite"],
-  ["needsVoucher", "Needs voucher", (u) => u.status === "Needs voucher"],
 ];
 function memberMatches(u) {
   const chip = TEAM_MEMBER_CHIPS.find(([key]) => key === state.teamChip) || TEAM_MEMBER_CHIPS[0];
@@ -358,34 +357,14 @@ function accessPanel(team) {
     .join("")}</tbody></table></div></section>`;
 }
 // ---------- History filters (ticket 8) ----------
-// Search, Action and a date range, combined. Search covers the entry's wording, so it finds people by
+// Search and a date range, combined. Search covers the entry's wording, so it finds people by
 // name (the member it happened to or whoever made the change) as well as teams. Dates are the day it was
 // recorded, the same day the list is grouped by; a backdated entry still shows its effective date.
-const TEAM_HISTORY_ACTIONS = [
-  ["joined", "Joined"],
-  ["left", "Left"],
-  ["moved-in", "Moved In"],
-  ["moved-out", "Moved Out"],
-  ["access-given", "Access Given"],
-  ["access-removed", "Access Removed"],
-  ["details", "Team Created or Edited"],
-];
 const TEAM_HISTORY_YEARS_BACK = 5;
-const TEAM_HISTORY_BLANK = { q: "", action: "", from: "", to: "" };
+const TEAM_HISTORY_BLANK = { q: "", from: "", to: "" };
 function teamHistoryFilter() {
   state.teamHistoryFilter ??= { ...TEAM_HISTORY_BLANK };
   return state.teamHistoryFilter;
-}
-function teamHistoryAction(event, team) {
-  const change = event.subjectId && event.changes?.find((item) => item.field === "team");
-  if (change) {
-    if (change.to === team.name) return change.from ? "moved-in" : "joined";
-    if (change.from === team.name) return change.to ? "moved-out" : "left";
-  }
-  if (event.action === "portal.team_access_added") return "access-given";
-  if (event.action === "portal.team_access_removed") return "access-removed";
-  if (event.action?.startsWith("team.")) return "details";
-  return "other";
 }
 function localDayKey(iso) {
   return dayKey(new Date(iso));
@@ -393,7 +372,6 @@ function localDayKey(iso) {
 function teamHistoryMatches(events, team, f) {
   const q = f.q.trim().toLowerCase();
   return events.filter((event) => {
-    if (f.action && teamHistoryAction(event, team) !== f.action) return false;
     const day = localDayKey(event.at);
     if (f.from && day < f.from) return false;
     if (f.to && day > f.to) return false;
@@ -402,7 +380,7 @@ function teamHistoryMatches(events, team, f) {
   });
 }
 function teamHistoryActive(f) {
-  return Boolean(f.q.trim() || f.action || f.from || f.to);
+  return Boolean(f.q.trim() || f.from || f.to);
 }
 // "Oct 1 – Nov 23, 2026", "Nov 23, 2026" for one day, or "Any Date".
 function historyRangeLabel(f) {
@@ -417,14 +395,7 @@ function historyDateField(f) {
   return `<div class="field history-date-field"><span class="history-date-label" id="team-history-range-label">Date Range</span><div class="history-date${f.from ? " has-value" : ""}"><button type="button" class="history-date-button" id="team-history-range" data-action="team-history-date" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="team-history-range-label team-history-range-value">${icon("schedule")}<span id="team-history-range-value">${esc(historyRangeLabel(f))}</span></button>${f.from ? `<button type="button" class="history-date-clear" data-action="team-history-date-clear" aria-label="Clear Date Range">${icon("close")}</button>` : ""}</div></div>`;
 }
 function historyFiltersHtml(team, events, f) {
-  const counts = new Map();
-  for (const event of events) counts.set(teamHistoryAction(event, team), (counts.get(teamHistoryAction(event, team)) || 0) + 1);
-  const option = (value, text, chosen) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(text)}</option>`;
-  // Only the kinds of change this team's History holds, with how many of each.
-  const actionOptions = TEAM_HISTORY_ACTIONS.filter(([key]) => counts.get(key) || key === f.action)
-    .map(([key, label]) => option(key, `${label} (${counts.get(key) || 0})`, f.action))
-    .join("");
-  return `<form class="activity-filters team-history-filters" role="search" aria-label="Filter History" onsubmit="return false" data-spec="team.history-filters" data-spec-label="History filters"><div class="field history-search-field"><label for="team-history-search">Search</label><div class="search">${TEAMS_ICONS.search}<input id="team-history-search" type="search" placeholder="Search by name, team or action" value="${esc(f.q)}" autocomplete="off" aria-describedby="team-history-search-hint"></div><span class="sr-only" id="team-history-search-hint">Finds the member a change was about, or the person who made it, by name.</span></div><div class="field"><label for="team-history-action">Action</label><select id="team-history-action" data-history-filter="action">${option("", "All Actions", f.action)}${actionOptions}</select></div>${historyDateField(f)}</form>`;
+  return `<form class="activity-filters team-history-filters" role="search" aria-label="Filter History" onsubmit="return false" data-spec="team.history-filters" data-spec-label="History filters"><div class="field history-search-field"><label for="team-history-search">Search</label><div class="search">${TEAMS_ICONS.search}<input id="team-history-search" type="search" placeholder="Search by name, team or action" value="${esc(f.q)}" autocomplete="off" aria-describedby="team-history-search-hint"></div><span class="sr-only" id="team-history-search-hint">Finds the member a change was about, or the person who made it, by name.</span></div>${historyDateField(f)}</form>`;
 }
 function historyResultsHtml(team, events, f) {
   const all = store.snapshot().events;
@@ -1321,7 +1292,7 @@ $("#modal").addEventListener("close", () => {
 function openAddPanel(teamId) {
   const team = teamById(teamId);
   if (!team) return;
-  state.addPanel = { teamId, q: "", team: "any", group: "any", voucher: "any", picked: [], joinedOn: joinLimits().max, joinError: "", returnFocus: document.activeElement?.id || "team-add-button" };
+  state.addPanel = { teamId, q: "", team: "any", group: "any", picked: [], joinedOn: joinLimits().max, joinError: "", returnFocus: document.activeElement?.id || "team-add-button" };
   showTeamAddTab("choose");
 }
 function showTeamAddTab(tab) {
@@ -1352,7 +1323,6 @@ function addCandidates(p, team) {
     .filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q))
     .filter((u) => p.team === "any" || (p.team === "none" ? !u.teams.length : u.teams.includes(p.team)))
     .filter((u) => p.group === "any" || (p.group === "none" ? !u.groups.length : u.groups.includes(p.group)))
-    .filter((u) => p.voucher === "any" || (p.voucher === "none" ? !u.vouchers.length : u.vouchers.includes(p.voucher)))
     .sort((a, b) => Number(a.teams.includes(team.name)) - Number(b.teams.includes(team.name)) || (a.name || a.email).localeCompare(b.name || b.email));
 }
 function selectFilter(id, label, value, options) {
@@ -1374,7 +1344,7 @@ function paintAddPanel(open = false) {
   const list = addCandidates(p, team);
   const eligible = list.filter((u) => !u.teams.includes(team.name));
   const allOn = eligible.length > 0 && eligible.every((u) => p.picked.includes(u.id));
-  const body = `<div class="drawer-section"><div class="search drawer-search">${icon("search")}<input id="drawer-search" placeholder="Search name or email" aria-label="Search people" value="${esc(p.q)}" autocomplete="off"></div><div class="drawer-filters">${selectFilter("drawer-team", "Team", p.team, [["any", "Any Team"], ["none", "No Team"], ...db.teams.filter((n) => n !== team.name).map((n) => [n, n])])}${selectFilter("drawer-group", "Admin Group", p.group, [["any", "Any"], ["none", "No Admin Group"], ...db.groups.map((n) => [n, n])])}${selectFilter("drawer-voucher", "Voucher", p.voucher, [["any", "Any"], ["none", "No Voucher"], ...db.vouchers.map((n) => [n, n])])}</div><label class="drawer-select-all"><input type="checkbox" class="row-check" id="drawer-all" ${allOn ? "checked" : ""} ${eligible.length ? "" : "disabled"}><span>Select all ${eligible.length} matching</span></label><div class="drawer-list" role="group" aria-label="People">${
+  const body = `<div class="drawer-section"><div class="search drawer-search">${icon("search")}<input id="drawer-search" placeholder="Search name or email" aria-label="Search people" value="${esc(p.q)}" autocomplete="off"></div><div class="drawer-filters">${selectFilter("drawer-team", "Team", p.team, [["any", "Any Team"], ["none", "No Team"], ...db.teams.filter((n) => n !== team.name).map((n) => [n, n])])}${selectFilter("drawer-group", "Admin Group", p.group, [["any", "Any"], ["none", "No Admin Group"], ...db.groups.map((n) => [n, n])])}</div><label class="drawer-select-all"><input type="checkbox" class="row-check" id="drawer-all" ${allOn ? "checked" : ""} ${eligible.length ? "" : "disabled"}><span>Select all ${eligible.length} matching</span></label><div class="drawer-list" role="group" aria-label="People">${
     list.length
       ? list
           .slice(0, 300)
@@ -1717,7 +1687,7 @@ document.addEventListener(
       const eligible = addCandidates(p, team).filter((u) => !u.teams.includes(team.name)).map((u) => u.id);
       p.picked = el.checked ? [...new Set([...p.picked, ...eligible])] : p.picked.filter((id) => !eligible.includes(id));
       paintAddPanel();
-    } else if (["drawer-team", "drawer-group", "drawer-voucher"].includes(el.id)) {
+    } else if (["drawer-team", "drawer-group"].includes(el.id)) {
       p[el.id.slice(7)] = el.value;
       paintAddPanel();
     }
@@ -1877,14 +1847,6 @@ document.addEventListener("focusout", (event) => {
 window.addEventListener("resize", () => placeJoinPicker());
 document.addEventListener("scroll", () => placeJoinPicker(), true);
 $("#modal").addEventListener("close", () => joinPicker && $("#modal").contains(joinPicker.root) && closeJoinPicker({ refocus: false }));
-// Person and Action filters.
-document.addEventListener("change", (event) => {
-  const key = event.target.dataset?.historyFilter;
-  if (!key) return;
-  teamHistoryFilter()[key] = event.target.value;
-  state.teamHistoryShown = 20;
-  refreshTeamHistory(`#${event.target.id}`);
-});
 // The swatches show the team's initials, so they follow the name as it's typed.
 document.addEventListener("input", (event) => {
   if (event.target.id !== "team-form-name") return;
